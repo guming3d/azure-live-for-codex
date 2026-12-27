@@ -11,27 +11,46 @@ export type AppleAction =
   | { do: "notes.add"; title: string; body?: string }
   | { do: "notes.rename"; title: string; to: string }
   | { do: "notes.append"; title: string; text: string }
+  | { do: "notes.find"; text: string }
+  | { do: "notes.read"; title: string }
+  | { do: "file.tail"; path: string; lines?: number }
+  | { do: "screenshot.folder"; path: string }
+  | { do: "finder.list"; path: string }
   | { do: "mail.flag"; subject: string; flagged?: boolean }
   | { do: "mail.read"; subject: string; read?: boolean }
   | { do: "mail.move"; subject: string; mailbox: string }
+  | { do: "mail.reply"; subject: string; text: string; all?: boolean }
   | { do: "finder.newFolder"; in: string; name: string }
   | { do: "finder.duplicate"; path: string }
   | { do: "finder.move"; path: string; to: string; create?: boolean }
+  | { do: "finder.copy"; path: string; to: string; create?: boolean }
   | { do: "finder.rename"; path: string; to: string }
-  | { do: "finder.reveal"; path: string };
+  | { do: "finder.reveal"; path: string }
+  | { do: "finder.open"; path: string };
 
 export const ACTION_HELP = `script {"do":"calendar.add","title":"…","calendar":"Home","start":"YYYY-MM-DD HH:MM","minutes":30}
 script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (keeps its length)
 script {"do":"calendar.rename","title":"…","to":"…"}
 script {"do":"calendar.find","title":"…"}                                  (lists matching events of the next 30 days)
 script {"do":"notes.add","title":"…","body":"…"}   script {"do":"notes.rename","title":"…","to":"…"}   script {"do":"notes.append","title":"…","text":"…"}
+script {"do":"notes.find","text":"tea"}   script {"do":"notes.read","title":"…"}   (read-only: titles that mention it / a note's text)
+script {"do":"file.tail","path":"~/Documents/report.txt","lines":5}      (read-only: a file's last lines, to see whether another program finished it)
+script {"do":"finder.list","path":"~/Downloads"}                         (read-only: a folder's files, folders end with /; e.g. find the photos, then finder.move each)
+script {"do":"screenshot.folder","path":"~/Documents"}                   (where screenshots are saved; the folder must exist)
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
+script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}       (a reply draft, saved and open in its window, NOT sent; "all":true replies to all)
 script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do":"finder.duplicate","path":"~/Downloads/budget.csv"}
-script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
-script {"do":"finder.reveal","path":"~/Projects/web"}                    (open its folder in Finder with it selected)
+script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.copy","path":"~/Documents/report.txt","to":"~/Desktop"}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
+script {"do":"finder.reveal","path":"~/Projects/web/a.txt"}              (open its folder in Finder with it selected)
+script {"do":"finder.open","path":"~/Projects/web"}                      (a Finder window showing that folder; also "Go to Folder")
 - Paths start with ~/ (the user's home). Several files: one line each.
 - Prefer these over clicking in Calendar, Notes, Mail and Finder: one line, exact, fast. Titles and subjects as the user or the screen gives them (a part is enough).
-- They never delete or send: for that use the app's own controls (the user is asked first).`;
+- They never delete or send: for that use the app's own controls (the user is asked first). To reply and send: mail.reply, then press the reply window's Send.`;
+
+/** AppleScript lines that set `ns` to the notes matching `cond`, outside "Recently Deleted" (deleted notes stay there for
+ * 30 days and would otherwise be found first; Notes returns one list per folder, so they are joined). */
+const liveNotes = (cond: string): string[] => ["set ns to {}", 'repeat with f in (every folder whose name is not "Recently Deleted" and name is not "最近删除")',
+  `set ns to ns & (every note of f whose ${cond})`, "end repeat"];
 
 /** An AppleScript string literal. */
 export const asStr = (s: string) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, '" & linefeed & "')}"`;
@@ -99,45 +118,79 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
     case "notes.rename": {
       const miss = need("title", a.title) ?? need("to", a.to);
       if (miss) return { error: miss };
-      return { lines: ['tell application "Notes"', `set ns to (every note whose name is ${asStr(a.title)})`, `if ns is {} then set ns to (every note whose name contains ${asStr(a.title)})`, 'if ns is {} then error "no note named " & ' + asStr(a.title), "set n to item 1 of ns",
+      return { lines: ['tell application "Notes"', ...liveNotes(`name is ${asStr(a.title)}`), "if ns is {} then", ...liveNotes(`name contains ${asStr(a.title)}`), "end if", 'if ns is {} then error "no note named " & ' + asStr(a.title), "set n to item 1 of ns",
         "set b to body of n", `set i to offset of "</div>" in b`, `if i > 0 then set body of n to "<div>" & ${asStr(htmlEsc(a.to))} & (text i thru -1 of b)`, `set name of n to ${asStr(a.to)}`, "end tell", 'return "renamed"'] };
     }
     case "notes.append": {
       const miss = need("title", a.title) ?? need("text", a.text);
       if (miss) return { error: miss };
-      return { lines: ['tell application "Notes"', `set ns to (every note whose name contains ${asStr(a.title)})`, 'if ns is {} then error "no note named " & ' + asStr(a.title), "set n to item 1 of ns",
+      return { lines: ['tell application "Notes"', ...liveNotes(`name contains ${asStr(a.title)}`), 'if ns is {} then error "no note named " & ' + asStr(a.title), "set n to item 1 of ns",
         `set body of n to (body of n) & "<div>" & ${asStr(htmlEsc(a.text))} & "</div>"`, "end tell", 'return "appended"'] };
+    }
+    case "notes.find": {
+      const miss = need("text", a.text);
+      if (miss) return { error: miss };
+      return { lines: ['tell application "Notes"', ...liveNotes(`plaintext contains ${asStr(a.text)}`), "set out to {}", "repeat with n in ns", "set end of out to name of n", "end repeat", "end tell", "set AppleScript's text item delimiters to linefeed", "return out as text"] };
+    }
+    case "notes.read": {
+      const miss = need("title", a.title);
+      if (miss) return { error: miss };
+      return { lines: ['tell application "Notes"', ...liveNotes(`name is ${asStr(a.title)}`), "if ns is {} then", ...liveNotes(`name contains ${asStr(a.title)}`), "end if", 'if ns is {} then error "no note named " & ' + asStr(a.title), "return plaintext of item 1 of ns", "end tell"] };
+    }
+    case "finder.list": {
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      // Names, folders end with /, at most 200; hidden files left out. Lines joined with linefeed (do shell script gives CR).
+      return { lines: [`set r to do shell script "ls -1p " & quoted form of ${asStr(p)} & " | head -200"`, "set AppleScript's text item delimiters to return", "set ps to text items of r", "set AppleScript's text item delimiters to linefeed", "return ps as text"] };
+    }
+    case "screenshot.folder": {
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      return { lines: [`set p to ${asStr(p)}`, 'do shell script "test -d " & quoted form of p', 'do shell script "defaults write com.apple.screencapture location -string " & quoted form of p & "; killall SystemUIServer"', 'return "screenshots now save to " & p'] };
+    }
+    case "file.tail": {
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      const n = Math.max(1, Math.min(50, Math.round(Number(a.lines ?? 5))));
+      return { lines: [`return do shell script "tail -n ${n} " & quoted form of ${asStr(p)}`] };
     }
     case "mail.flag":
     case "mail.read":
-    case "mail.move": {
-      const miss = need("subject", a.subject) ?? (a.do === "mail.move" ? need("mailbox", (a as { mailbox?: string }).mailbox) : null);
+    case "mail.move":
+    case "mail.reply": {
+      const miss = need("subject", a.subject) ?? (a.do === "mail.move" ? need("mailbox", a.mailbox) : a.do === "mail.reply" ? need("text", a.text) : null);
       if (miss) return { error: miss };
+      // A reply opens its own window (the user sees it) and is saved to Drafts; sending stays the user's click.
       const set = a.do === "mail.flag" ? `set flagged status of m to ${a.flagged === false ? "false" : "true"}`
         : a.do === "mail.read" ? `set read status of m to ${a.read === false ? "false" : "true"}`
-        : `move m to mailbox ${asStr((a as { mailbox: string }).mailbox)}`;
+        : a.do === "mail.move" ? `move m to mailbox ${asStr(a.mailbox)}`
+        : [`set r to reply m with opening window${a.all ? " and reply to all" : ""}`, "delay 0.5", `set content of r to ${asStr(a.text)}`, "save r"].join("\n");
       return { lines: ['tell application "Mail"', "set found to missing value", "repeat with mb in (every mailbox)", "try",
         `set ms to (every message of mb whose subject contains ${asStr(a.subject)})`, "if ms is not {} then", "set found to item 1 of ms", "exit repeat", "end if", "end try", "end repeat",
         "if found is missing value then", "repeat with acc in accounts", "repeat with mb in (every mailbox of acc)", "try",
         `set ms to (every message of mb whose subject contains ${asStr(a.subject)})`, "if ms is not {} then", "set found to item 1 of ms", "exit repeat", "end if", "end try", "end repeat",
         "if found is not missing value then exit repeat", "end repeat", "end if",
-        'if found is missing value then error "no message about " & ' + asStr(a.subject), "set m to found", set, "end tell", 'return "ok"'] };
+        'if found is missing value then error "no message about " & ' + asStr(a.subject), "set m to found", ...set.split("\n"), "end tell", a.do === "mail.reply" ? 'return "reply drafted (not sent): " & (subject of m)' : 'return "ok"'] };
     }
     case "finder.newFolder":
     case "finder.duplicate":
     case "finder.move":
+    case "finder.copy":
     case "finder.rename":
-    case "finder.reveal": {
+    case "finder.reveal":
+    case "finder.open": {
       const src = homePath(a.do === "finder.newFolder" ? a.in : a.path, home);
       if (!src) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
       const item = (p: string) => `(POSIX file ${asStr(p)} as alias)`;
       if (a.do === "finder.newFolder") return a.name?.trim() && !a.name.includes("/") ? { lines: ['tell application "Finder"', `make new folder at ${item(src)} with properties {name:${asStr(a.name)}}`, "end tell", 'return "made"'] } : { error: "finder.newFolder needs a name without /" };
       if (a.do === "finder.duplicate") return { lines: ['tell application "Finder"', `set d to duplicate ${item(src)}`, "end tell", 'return "duplicated: " & (name of d)'] };
+      if (a.do === "finder.open") return { lines: ['tell application "Finder"', `open ${item(src)}`, "activate", "end tell", 'return "opened"'] };
       if (a.do === "finder.reveal") return { lines: ['tell application "Finder"', `reveal ${item(src)}`, "activate", "end tell", 'return "shown"'] };
       if (a.do === "finder.rename") return a.to?.trim() && !a.to.includes("/") ? { lines: ['tell application "Finder"', `set name of ${item(src)} to ${asStr(a.to)}`, "end tell", 'return "renamed"'] } : { error: "finder.rename needs a new name without /" };
       const dst = homePath(a.to, home);
       if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
-      return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `move ${item(src)} to ${item(dst)}`, "end tell", 'return "moved"'] };
+      const verb = a.do === "finder.copy" ? "duplicate" : "move";
+      return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `${verb} ${item(src)} to ${item(dst)}`, "end tell", a.do === "finder.copy" ? 'return "copied"' : 'return "moved"'] };
     }
     default:
       return { error: `unknown action ${(a as { do?: string }).do}` };

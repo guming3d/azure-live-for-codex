@@ -9,9 +9,9 @@ import type { Stream, Usage } from "./model";
 import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, type Shot } from "./prompt";
 
 /** One step for the helper (the app's Step type). */
-export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number };
+export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number } | { menu: string };
 
-export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean }
+export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[]; menus?: { path: string; shortcut?: string }[] }
 export interface PlannerDeps {
   mode: () => ActMode;
   list: () => Promise<PlannerList | null>;
@@ -39,7 +39,36 @@ export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" |
 
 const MAX_TURNS = 12;
 const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
-const SETTLE_MS = 450;
+// Act or wait (freefall's settle.py, local judge): after acting, poll the window until it is still — the same
+// list for QUIET_MS, no busy / progress indicator — at most REACT_MS for a first reaction plus EXTRA_MS.
+const QUIET_MS = 300;
+const REACT_MS = 1500;
+const EXTRA_MS = 1000;
+const POLL_MS = 150;
+const BUSY = /^(AXBusyIndicator|AXProgressIndicator)$/;
+const signature = (l: PlannerList) => `${l.app}|${l.window}|${l.elements.length}|${l.elements.slice(0, 60).map((e) => e.name).join("\u0001")}`;
+
+/** Wait until the screen settled after acting (or the bound); returns why it stopped waiting. */
+export async function settle(d: Pick<PlannerDeps, "list" | "stopped">, before: string | null, sleep: (ms: number) => Promise<void>, now = () => Date.now()): Promise<"still" | "bound" | "stopped" | "gone"> {
+  const t0 = now();
+  let last: string | null = null, stableSince = t0, reacted = false;
+  while (now() - t0 < REACT_MS + EXTRA_MS) {
+    if (d.stopped()) return "stopped";
+    let timer: NodeJS.Timeout | undefined;
+    const cap = new Promise<undefined>((res) => { timer = setTimeout(() => res(undefined), Math.max(0, REACT_MS + EXTRA_MS - (now() - t0))); });
+    const l = await Promise.race([d.list(), cap]).finally(() => clearTimeout(timer));
+    if (l === undefined) return "bound"; // a slow list (Finder, 150 rows) must not stretch the wait past its bound
+    if (!l) return "gone";
+    const sig = signature(l);
+    const busy = l.elements.some((e) => BUSY.test(e.role));
+    if (before !== null && sig !== before) reacted = true;
+    if (sig !== last) { last = sig; stableSince = now(); }
+    // Still: unchanged for QUIET_MS and nothing loading — once the app reacted, or the reaction window is over.
+    else if (!busy && now() - stableSince >= QUIET_MS && (reacted || before === null || now() - t0 >= REACT_MS)) return "still";
+    await sleep(POLL_MS);
+  }
+  return "bound";
+}
 
 export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerResult> {
   const sleep = d.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
@@ -58,11 +87,14 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (d.stopped()) return end("stopped", "", turn - 1);
     if (Date.now() - t0 > MAX_MS) return end("limit", "时间到了，还没做完", turn - 1);
+    const tList = Date.now();
     const list = await d.list();
     if (!list) return end("failed", "读不到当前应用", turn - 1);
+    const tShot = Date.now();
     const shot = await d.shot(list.pid).catch(() => null);
+    const clocks = { listMs: tShot - tList, shotMs: Date.now() - tShot }; // where a slow turn's time goes, before the model
     const table = elementTable(list.elements, shot, `t${turn}`);
-    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list() })
+    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot), menus: list.menus })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
     // Lines as they complete: our own `script {…}` and `handoff "…"` first, everything else in freefall's grammar.
     const queue: Parsed[] = [];
@@ -74,6 +106,8 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     const takeLine = (line: string) => {
       const sm = /^\s*script\s+(\{.*\})\s*$/.exec(line);
       if (sm) { queue.push({ verb: "script", args: { json: sm[1]! }, raw: line.trim(), index: index++, source: null }); return; }
+      const mm = /^\s*menu\s+"([^"]+)"\s*$/i.exec(line);
+      if (mm) { queue.push({ verb: "menu", args: { path: mm[1]! }, raw: line.trim(), index: index++, source: null }); return; }
       const hm = /^\s*handoff\s+"([^"]*)"/i.exec(line);
       if (hm) { if (handoffReason === null) handoffReason = hm[1] ?? ""; queue.push({ verb: "handoff", args: { text: hm[1] ?? "" }, raw: line.trim(), index: index++, source: null }); return; }
       const p = parseLine(line, shot?.w ?? null, shot?.h ?? null, index, table.elements);
@@ -86,11 +120,11 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       wake?.();
     };
     const call = d.stream({ system: systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, ctrl.signal)
-      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
+      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, ...clocks, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
       .catch((e) => { if (!ctrl.signal.aborted) throw e; })
       .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
-    let acted = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
+    let acted = false, actedUi = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
     try {
       while (!finished) {
         if (!queue.length) {
@@ -108,16 +142,19 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
         if (out.final) {
           // done right after acting in the same turn: look at the result first (freefall's step check).
-          if (out.final.status === "done" && acted && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); ctrl.abort(); break; }
+          // A script's own result is the evidence ("ok: made"); only UI steps are checked on the next screenshot.
+          if (out.final.status === "done" && actedUi && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); break; }
           finished = out.final;
-          ctrl.abort();
           break;
         }
-        if (out.acted) { acted = true; verifyDone = false; }
-        if (out.changesScreen) { changed = true; ctrl.abort(); break; } // a big change: stop this turn, look again
-        if (!out.ok && out.stop) { ctrl.abort(); break; }
+        if (out.acted) { acted = true; verifyDone = false; if (p.verb !== "script") actedUi = true; }
+        if (out.changesScreen) { changed = true; break; } // a big change: stop this turn, look again
+        if (!out.ok && out.stop) break;
       }
-      await call;
+      // The rest of this turn's text is not run, but the stream is let finish (≤ 2 s) so its token usage is known —
+      // cutting it saves nothing (generated tokens are billed) and lost the usage of the turn.
+      await Promise.race([call, sleep(2000)]);
+      if (!streamDone) ctrl.abort();
     } catch (e) {
       d.log("planner.error", { turn, error: String(e).slice(0, 200) });
       return end("failed", String((e as Error).message ?? e), turn);
@@ -128,7 +165,10 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       // A turn with nothing done: once more with the rejection in view, then give up to Codex.
       if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", "规划没有给出能执行的步骤", turn);
     }
-    await sleep(changed ? SETTLE_MS * 2 : SETTLE_MS);
+    if (actedUi || changed) {
+      const why = await settle(d, signature(list), sleep);
+      if (why !== "still") d.log("planner.settle", { turn, why });
+    }
   }
   return end("limit", "步数到了上限，还没做完", MAX_TURNS);
 }
@@ -154,7 +194,8 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
   switch (c.verb) {
     case "el_press": return el ? helper([{ press: el.name }], /^(AXRow|AXCell|AXTab|AXLink|AXMenuItem)$/.test(el.role)) : { ok: false, note: "stale_target", stop: true };
     case "el_focus": return el ? helper([{ press: el.name }]) : { ok: false, note: "stale_target", stop: true };
-    case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text) }]) : { ok: false, note: "stale_target", stop: true };
+    // type #N "x" sets the field to x (a search, a name, a value): what it held is replaced, as a person retyping.
+    case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text), replace: true }]) : { ok: false, note: "stale_target", stop: true };
     case "type": return helper([{ type: String(c.args.text) }]);
     case "press": {
       const keys = (c.args.keys as string[]).map((k) => (k === "option" ? "alt" : k === "control" ? "ctrl" : k));
@@ -183,6 +224,12 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     case "wait": await ctx.sleep(Math.min(Number(c.args.ms), 10_000)); return { ok: true, note: "ok" };
     case "say": d.say(String(c.args.text)); return { ok: true, note: "said", final: { status: "asked", text: String(c.args.text) } };
     case "note": return { ok: true, note: "noted" };
+    // `menu "View > Show Path Bar"`: the app's own menu command by its path (no pointer, works behind other windows).
+    case "menu": {
+      const path = String(c.args.path);
+      if (list.menus && list.menus.length && !list.menus.some((m) => m.path === path)) return { ok: false, note: `no menu command "${path}" (use one listed under Menu commands)`, stop: false };
+      return helper([{ menu: path }], /\.\.\.|…$/.test(path));
+    }
     case "handoff": return { ok: true, note: "handed off", final: { status: "handoff", text: String(c.args.text) } };
     case "script": {
       if (!d.script) return { ok: false, note: "script actions are not available here", stop: false };

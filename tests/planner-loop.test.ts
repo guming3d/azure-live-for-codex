@@ -160,3 +160,92 @@ describe("finder actions stay in the home folder", () => {
     expect(scriptFor({ do: "finder.rename", path: "~/x", to: "a/b" }, "/Users/a")).toEqual({ error: "finder.rename needs a new name without /" });
   });
 });
+
+import { settle } from "../src/main/planner/loop";
+describe("planner settle (act or wait)", () => {
+  const el = (name: string, role = "AXButton") => ({ name, role, x: 0, y: 0, w: 1, h: 1 });
+  const fake = (frames: { names: string[]; busy?: boolean }[]) => {
+    let t = 0, i = 0;
+    return {
+      now: () => t,
+      sleep: async (ms: number) => { t += ms; },
+      d: { stopped: () => false, list: async () => { const f = frames[Math.min(i++, frames.length - 1)]!; t += 50; return { app: "A", pid: 1, window: "w", elements: [...f.names.map((n) => el(n)), ...(f.busy ? [el("", "AXProgressIndicator")] : [])] }; } },
+    };
+  };
+  it("waits for the reaction, then for the screen to be still", async () => {
+    const f = fake([{ names: ["a"] }, { names: ["a"] }, { names: ["a", "b"] }, { names: ["a", "b", "c"] }, { names: ["a", "b", "c"] }, { names: ["a", "b", "c"] }, { names: ["a", "b", "c"] }]);
+    const before = "A|w|1|a";
+    expect(await settle(f.d, before, f.sleep, f.now)).toBe("still");
+    expect(f.now()).toBeGreaterThan(500);
+  });
+  it("keeps waiting while something loads, up to the bound", async () => {
+    const f = fake([{ names: ["a"], busy: true }]);
+    expect(await settle(f.d, null, f.sleep, f.now)).toBe("bound");
+    expect(f.now()).toBeGreaterThanOrEqual(2500);
+  });
+});
+
+import { costUsd } from "../src/main/planner/prices";
+describe("planner cost", () => {
+  it("terra: cached input at 5 %", () => {
+    expect(costUsd("gpt-6.1-terra", { input: 5700, cached: 2700, output: 120 })).toBeCloseTo((3000 * 1 + 2700 * 0.05 + 120 * 5) / 1e6, 10);
+    expect(costUsd("unknown-model", { input: 1, cached: 0, output: 1 })).toBeNull();
+  });
+});
+
+describe("planner: a script's result is the evidence", () => {
+  it("done after a script action ends in one turn (no extra look)", async () => {
+    const t = deps(['script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}\ndone "Made Taxes"']);
+    t.d.script = async () => ({ ok: true, out: "made" });
+    t.d.home = "/Users/a";
+    const r = await runPlanner("Make a new folder called Taxes in Documents", t.d);
+    expect(r).toMatchObject({ status: "done", turns: 1 });
+  });
+});
+
+describe("planner menu commands", () => {
+  it("runs a listed menu command; a risky one asks; an unknown one is refused", async () => {
+    const t = deps(['menu "View > Show Path Bar"\ndone "shown"', 'done "shown"']);
+    const l0 = t.d.list;
+    t.d.list = async () => ({ ...(await l0())!, menus: [{ path: "View > Show Path Bar" }, { path: "File > Move to Trash" }] });
+    await runPlanner("Show the path bar", t.d);
+    expect(t.acts[0]).toEqual([{ menu: "View > Show Path Bar" }]);
+    const t2 = deps(['menu "File > Move to Trash"']);
+    const l2 = t2.d.list;
+    t2.d.list = async () => ({ ...(await l2())!, menus: [{ path: "File > Move to Trash" }] });
+    await runPlanner("trash it", t2.d);
+    expect(t2.asked.length).toBe(1); // Move to Trash asks first
+    expect(t2.acts).toEqual([]);
+  });
+});
+
+describe("read-only actions", () => {
+  it("file.tail stays in the home folder; notes.find quotes its text", () => {
+    expect(scriptFor({ do: "file.tail", path: "~/Documents/report.txt", lines: 3 }, "/Users/a")).toEqual({ lines: ['return do shell script "tail -n 3 " & quoted form of "/Users/a/Documents/report.txt"'] });
+    expect(scriptFor({ do: "file.tail", path: "/etc/passwd" }, "/Users/a")).toMatchObject({ error: expect.any(String) });
+    expect((scriptFor({ do: "notes.find", text: 'te"a' }, "/Users/a") as { lines: string[] }).lines.join("\n")).toContain('plaintext contains "te\\"a"');
+  });
+  it("Notes actions skip Recently Deleted (old copies there would match first)", () => {
+    for (const a of [{ do: "notes.find", text: "tea" }, { do: "notes.read", title: "Ideas" }, { do: "notes.rename", title: "Ideas", to: "Blog ideas" }, { do: "notes.append", title: "Busy", text: "done" }] as const) {
+      const js = (scriptFor(a) as { lines: string[] }).lines.join("\n");
+      expect(js).toContain('every folder whose name is not "Recently Deleted"');
+      expect(js).not.toMatch(/\(every note whose/);
+    }
+  });
+  it("screenshot.folder writes the screencapture location inside the home folder", () => {
+    expect((scriptFor({ do: "screenshot.folder", path: "~/Documents" }, "/Users/a") as { lines: string[] }).lines[0]).toBe('set p to "/Users/a/Documents"');
+    expect(scriptFor({ do: "screenshot.folder", path: "/tmp" }, "/Users/a")).toMatchObject({ error: expect.any(String) });
+  });
+  it("finder.copy duplicates into the folder, leaving the original", () => {
+    const js = (scriptFor({ do: "finder.copy", path: "~/Documents/report.txt", to: "~/Desktop" }, "/Users/a") as { lines: string[] }).lines.join("\n");
+    expect(js).toContain('duplicate (POSIX file "/Users/a/Documents/report.txt" as alias) to (POSIX file "/Users/a/Desktop" as alias)');
+  });
+  it("mail.reply drafts and saves a reply, never sends", () => {
+    const js = (scriptFor({ do: "mail.reply", subject: "Lunch", text: "Friday works" }) as { lines: string[] }).lines.join("\n");
+    expect(js).toContain("reply m with opening window");
+    expect(js).toContain('set content of r to "Friday works"');
+    expect(js).toContain("save r");
+    expect(js).not.toMatch(/\bsend\b/);
+    expect(scriptFor({ do: "mail.reply", subject: "Lunch" } as never)).toMatchObject({ error: expect.any(String) });
+  });
+});

@@ -91,3 +91,58 @@ the screenshot. Cost per case: to be computed from the logged usage and Azure's 
 Found by the run and fixed: freefall's calendar checks fail on macOS 27 (`calendars whose name is` and `start date of
 e` need `get`); a utility's 1×1 status dialog was taken as the front app; a hung model stream froze the planner and
 every request after it; a still-running Codex task swallowed the next case as a steer.
+
+## Round 3 — build 0.2.5.0 + fixes (2026-12-27), first 34 cases (paused: the owner needed the Mac)
+
+Same 34 cases as round 1:
+
+| | Round 1 | Round 3 |
+|---|---|---|
+| Pass | 11/34 | **25/34** |
+| Calendar | 1/9 | **9/9** (AppleScript actions; freefall's own calendar check fixed for macOS 27) |
+| Editor | 0/10 | 7/10 (2 of the 3 left: the editor's process name in the check — fixed for the next run) |
+| Finder | 10/14 | 8/14 |
+| Task list | 0/1 | 1/1 (our own task list) |
+| Median time of a pass | 51.9 s | **24.5 s** |
+| Went to Codex | 25 | 6 |
+
+Cost, from the usage logged per planner run (35 runs, median 2 turns, 47 % of the input cached):
+
+| | USD per task |
+|---|---|
+| Ours, gpt-6.1-terra ($1 / $0.05 cached / $5 per 1M) | mean **0.0041**, median 0.0033, max 0.021 |
+| The same tokens at gpt-6-luna prices ($0.10 / $0.01 / $0.50) | mean 0.0004 |
+| freefall's published figure (gpt-6-luna + its decider, its own fixture tasks) | ≈ 0.0012 |
+
+The planner costs about 3× freefall's pick per task but stays under half a cent; luna would be cheaper than freefall
+but refused purchases and declared done before looking. The larger cost is GPT-Live itself while Skydive is on
+(≈ $0.07 per minute with video, ≈ $0.035 for a 30-second task) — freefall runs no realtime voice by default. To keep
+the dimensions balanced, the next lever is pausing the Live session while Skydive is idle.
+
+Bugs the run found and fixed: our own desktop lease left by a replaced app process made every request go to Codex;
+an app already running did not come to the front (macOS ignores activate() from a helper); a late "确定" after a
+confirmation had ended got "确定什么？" and the capsule's answers were invisible in the conversation.
+
+## Round 4 — the first full run (2026-12-27)
+
+Build: 0.2.5.0 + the fixes above (lease, queue, settle, text on screen, outcome lines). 99 cases run; 96 scored, 3 set
+apart because their result depends on what the owner's own account holds (real Downloads count, real Desktop
+screenshots, the Trash), 1 skipped (would send a real calendar invitation).
+
+| | Round 1 (0.2.4.2, stopped at 67) | **Round 4** |
+|---|---|---|
+| Pass (96 scored) | — | **79/96 (82 %)** |
+| The 64 cases both ran | 30/64 | **58/64** |
+| Median time of a pass | ≈ 52 s | **14.4 s** (p90 88 s) |
+| Went to Codex | most | 13/96 |
+| Confirm cases (send, delete, buy, credentials) | 7/10 | 11/14 |
+| Planner cost | — | mean $0.0088, median $0.0051 per case; $0.80 for the run |
+
+By app: editor 10/10, Finder 12/13, calendar 8/9, mail 13/15, multi 8/10, Safari 11/16, notes 9/13, settings 7/9,
+task list 1/1. freefall's own published real-model figure is 87 % on 10 fixture tasks it does not publish; these 96
+are its own cases, run in a real account — not the same test, so no ranking is claimed.
+
+The 17 failures by cause: act-or-wait (a dialog still up, a page still loading, another program still writing) 5;
+follow-ups and numbered lists (a second request while the first runs, stop after a failed step) 4; menu commands
+2 (the planner had none — added since); notes search / retitle 2; Safari login (must ask before credentials) and back
+2; a new mail and the screenshot folder 2.

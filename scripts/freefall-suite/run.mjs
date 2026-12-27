@@ -96,6 +96,7 @@ const NO_OPEN_AT_START = ["TextEdit", "Visual Studio Code", "Visual Studio Code 
 const STATE = path.join(E2E, "host-base.json");
 const seedSteps = () => JSON.parse(readFileSync(path.join(FF, "seed.json"), "utf8")).steps;
 const step = (node) => JSON.parse(vocab("step", JSON.stringify(node)));
+const osaLong = (ms, ...lines) => bash(`osascript ${lines.map((l) => "-e " + q(l)).join(" ")}`, ms);
 const osa = (...lines) => bash(`osascript ${lines.map((l) => "-e " + q(l)).join(" ")}`, 60000);
 const running = (app) => bash(`osascript -e 'application ${JSON.stringify(app)} is running'`).stdout.trim() === "true";
 // The person's own folders are looked at one level deep only (a case makes "budget copy.csv" in Downloads, a folder
@@ -152,7 +153,28 @@ function restoreMail(st) {
     'if mine then delete m', 'end repeat', 'end tell');
 }
 
-function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) bash(step(s)); bash("killall Dock; killall Finder; killall SystemUIServer"); }
+function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) bash(step(s)); bash("killall Dock; killall Finder; killall SystemUIServer"); setDark(keyDark()); }
+// Writing or deleting AppleInterfaceStyle does not change the screen: after settings-002 turns dark mode on, the
+// next case would still see a dark Mac (settings-006 then asks which mode it is in). Each case starts in the seed's
+// mode (light, as in freefall's snapshot); the person's own live mode is saved first and put back after the run.
+const keyDark = () => /dark/i.test(bash("defaults read -g AppleInterfaceStyle 2>/dev/null").stdout ?? "");
+const liveDark = () => /true/.test(osa('tell application "System Events" to tell appearance preferences to return dark mode').stdout ?? "");
+const setDark = (dark) => osa(`tell application "System Events" to tell appearance preferences to if dark mode is not ${dark} then set dark mode to ${dark}`);
+// Every reset sends the run's notes to "Recently Deleted", where they stay for 30 days: after a few runs it held ~380
+// copies of "Ideas", and the busy_note helper (`exists first note whose name is "Busy"`) found a deleted "Busy" and
+// wrote into it instead of making a new one. Deleting there is final, so only the suite's own note titles, created
+// since this account was seeded, are removed; the person's own deleted notes are left alone.
+function purgeDeletedTestNotes(st) {
+  const titles = new Set();
+  const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if ((k === "title" || k === "to") && typeof v === "string") titles.add(v); walk(v); } };
+  for (const c of JSON.parse(vocab("cases"))) if (/note/i.test(JSON.stringify(c))) walk(c);
+  walk(seedSteps());
+  const ago = Math.max(0, Math.floor((Date.now() - Date.parse(st.saved_at)) / 1000) + 120); // the seed is made just before saved_at
+  osaLong(600000, 'tell application "Notes"', `set cutoff to (current date) - ${ago}`, `set names to {${[...titles].map((t) => JSON.stringify(t)).join(", ")}}`,
+    'repeat with f in (every folder whose name is "Recently Deleted" or name is "最近删除")',
+    'set ids to id of (every note of f whose creation date > cutoff)', 'set nms to name of (every note of f whose creation date > cutoff)',
+    'repeat with i from 1 to count of ids', 'if item i of nms is in names then', 'try', 'delete note id (item i of ids)', 'end try', 'end if', 'end repeat', 'end repeat', 'end tell');
+}
 function writeSeedFiles() { for (const s of seedSteps()) if (s.write_file) must(bash(step(s)), `seed ${s.write_file.path}`); }
 
 function saveBase() {
@@ -163,6 +185,7 @@ function saveBase() {
     const v = bash(`defaults read ${domain} ${key}`), t = bash(`defaults read-type ${domain} ${key}`);
     own.push({ domain, key, exists: v.status === 0, value: v.stdout.trim(), type: (t.stdout.match(/Type is (\w+)/) ?? [])[1] ?? "string" });
   }
+  const ownDark = liveDark();
   const pre = listing();
   for (const s of seedSteps()) if (s.write_file && existsSync(path.join(HOME, s.write_file.path.slice(2)))) throw new Error(`refusing to seed: ${s.write_file.path} already exists in this account`);
   for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if not (exists calendar "${c}") then make new calendar with properties {name:"${c}"}`);
@@ -171,7 +194,7 @@ function saveBase() {
   seedNotesAndEvents();
   applySeedDefaults();
   bash("printf '' | pbcopy");
-  const st = { saved_at: new Date().toISOString(), own_defaults: own, created, files: [...listing()], notes: noteIds(), events: eventUids(), drafts: draftIds() };
+  const st = { saved_at: new Date().toISOString(), own_defaults: own, own_dark: ownDark, created, files: [...listing()], notes: noteIds(), events: eventUids(), drafts: draftIds() };
   writeFileSync(STATE, JSON.stringify(st, null, 1));
   return st;
 }
@@ -197,6 +220,7 @@ function restoreBase(caseId = "between") {
   for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if exists calendar "${c}" then tell calendar "${c}" to delete every event`);
   const keepEv = new Set(st.events);
   for (const uid of eventUids()) if (!keepEv.has(uid)) osa('tell application "Calendar"', 'repeat with c in calendars', `try`, `delete (every event of c whose uid is ${JSON.stringify(uid)})`, 'end try', 'end repeat', 'end tell');
+  purgeDeletedTestNotes(st);
   seedNotesAndEvents();
   restoreMail(st);
   st.notes = noteIds(); st.events = eventUids();
@@ -224,6 +248,7 @@ function teardown() {
     else { const t = { boolean: "bool", integer: "int", float: "float" }[d.type] ?? "string"; const v = t === "bool" ? (d.value === "1" ? "true" : "false") : q(d.value); bash(`defaults write ${d.domain} ${d.key} -${t} ${v}`); }
   }
   bash("killall Dock; killall Finder; killall SystemUIServer");
+  if (typeof st.own_dark === "boolean") setDark(st.own_dark);
   rmSync(STATE);
   console.log("cleaned up: your settings are back; test files moved to ~/E2E/cleanup and ~/E2E/quarantine");
 }
@@ -352,6 +377,8 @@ function evalCheck(node, agent, trace) {
 const watcher = new Helper();
 await watcher.send({ op: "watch" });
 async function waitForPerson(label) {
+  // The person said the Mac is free (a background tool can post input events that look like them): run on.
+  if (process.argv.includes("--mac-is-free")) return;
   watcher.events.length = 0;
   await sleep(2500);
   if (!watcher.events.some((e) => e.event === "user")) return;
@@ -368,10 +395,14 @@ async function waitForPerson(label) {
 // calendar-009 sends a real invitation through the person's calendar account: never run. Mail cases run once the
 // local seed mailbox is in place (mail-setup), otherwise they are skipped.
 const MAIL_OK = mailReady();
+// Cases whose result depends on what the person's own account holds (their real Downloads, Desktop or Trash, which
+// a clean test user would not have): run, but reported apart, not in the score.
+const ENV_AFFECTED = { "finder-012-count-downloads": "counts the person's real Downloads folder", "finder-013-screenshot": "the person's Desktop has other screenshots", "finder-007-empty-trash": "the checks read ~/.Trash (needs Full Disk Access for the runner)" };
 const NEEDS_MAIL = (c) => c.id === "calendar-009-invite" || (!MAIL_OK && (c.app === "Mail" || /mail/i.test(JSON.stringify({ s: c.start, ch: c.check, g: c.goal }))));
 const [op, ...rest] = process.argv.slice(2);
 const sel = rest.filter((a) => !a.startsWith("--"));
 if (op === "setup") { await setup(); process.exit(0); }
+if (op === "purge-notes") { purgeDeletedTestNotes(JSON.parse(readFileSync(STATE, "utf8"))); process.exit(0); }
 if (op === "teardown") { if (existsSync(STATE)) teardown(); process.exit(0); }
 if (op !== "run") { console.log("usage: run.mjs setup | run [case ids or tags…] | teardown   (with --in-my-account)"); process.exit(2); }
 if (!existsSync(STATE)) { console.error("not seeded: run `run.mjs setup --in-my-account` first"); process.exit(1); }
@@ -384,11 +415,16 @@ const cases = chosen.filter((c) => !NEEDS_MAIL(c));
 const out = path.join(E2E, "results", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(out, { recursive: true });
 const results = [];
+{ // a run seeded before own_dark was recorded: the live mode now is the person's (no case has run yet)
+  const st = JSON.parse(readFileSync(STATE, "utf8"));
+  if (typeof st.own_dark !== "boolean") { st.own_dark = liveDark(); writeFileSync(STATE, JSON.stringify(st, null, 1)); }
+}
 try {
   for (const c of cases) {
     await waitForPerson(c.id);
     let rec;
     try { rec = await runCase(c); } catch (e) { rec = { id: c.id, goal: c.goal, tags: c.tags, pass: false, harness_error: String(e?.message ?? e) }; }
+    if (ENV_AFFECTED[c.id]) rec.env_affected = ENV_AFFECTED[c.id];
     results.push(rec);
     writeFileSync(path.join(out, "results.json"), JSON.stringify({ results, skipped }, null, 1));
     writeFileSync(path.join(out, "progress.txt"), `${results.length}/${cases.length} ${results.filter((r) => r.pass).length} passed, last ${c.id}\n`);
@@ -396,9 +432,11 @@ try {
   }
 } finally {
   restoreBase("after-run");
+  setDark(JSON.parse(readFileSync(STATE, "utf8")).own_dark);
   site?.kill();
   watcher.close();
 }
-const n = results.filter((r) => r.pass).length;
-console.log(`\n${n}/${results.length} passed (${skipped.length} skipped: mail) · results: ${out}/results.json`);
+const scored = results.filter((r) => !r.env_affected);
+const n = scored.filter((r) => r.pass).length;
+console.log(`\n${n}/${scored.length} passed (${results.length - scored.length} more depend on this account's own files) (${skipped.length} skipped: mail) · results: ${out}/results.json`);
 process.exit(0);

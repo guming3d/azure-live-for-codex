@@ -22,6 +22,7 @@ import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
+import { costUsd } from "./planner/prices";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdownOnly, modeRules, redactSteps, SEND_COUNTDOWN_MS, wantsPassword } from "./skydive/gate";
@@ -218,7 +219,10 @@ const bridge = new DelegationBridge({
     const skill = skillFor(app);
     // Which app, window and file the user is looking at: "the README", "config.json", "this page" mean that one.
     const where = axList && app ? `用户此刻在「${axList.app}」${axList.window ? `，窗口「${axList.window.slice(0, 120)}」` : ""}${axList.document ? `，打开的文件是 ${axList.document}` : ""}。说的“这个文件 / 这页 / 它”指的就是这里。` : "";
-    return skydive.stepPrompt(request) + (where ? `\n${where}` : "") + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
+    // Files are read and edited with Codex's own file and shell tools, never by typing into Terminal through computer
+    // use (the system refuses Terminal, and 7 editor cases failed so when Terminal happened to be in front, round 5).
+    const files = "改文件、建文件、读文件：直接用你自己的文件和命令行工具做（路径以 ~/ 开头的就在用户主目录），不要用 Computer Use 去操作终端（Terminal）。";
+    return skydive.stepPrompt(request) + `\n${files}` + (where ? `\n${where}` : "") + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
   },
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
@@ -261,7 +265,7 @@ executor.onEvent((ev) => {
 async function stopEverything(source: string): Promise<void> {
   log("skydive.emergencyStop", { source });
   await emergencyStop({
-    stopSteps: () => { plannerStop = true; executor.post({ op: "stopnow" }); },
+    stopSteps: () => { plannerStop = true; plannerQueue.length = 0; executor.post({ op: "stopnow" }); },
     cancelConfirm: () => clearConfirm("emergency stop"),
     interruptSpeech: () => uiCommand({ type: "interrupt" }),
     cancelTask: async () => {
@@ -295,6 +299,7 @@ function directClickOn(): boolean {
 
 /** Latest accessibility list of the app the user works in (the helper caches the elements for axact). */
 let axList: AxList | null = null;
+let axTexts: { text: string; x: number; y: number }[] = []; // the window's text from the last list read that asked for it (the planner)
 let axTimer: NodeJS.Timeout | null = null;
 let axBusy = false; // a request is being decided/acted on: keep the list the model saw
 let axInFlight = false;
@@ -364,7 +369,7 @@ let axRefreshing: Promise<void> | null = null;
  * Read the accessibility list of the app in use. `fresh`: a typed request needs the list as it is now, so wait
  * for a refresh already running and read again (skipping it once used a list taken while Finder had no window).
  */
-async function refreshAxList(fresh = false): Promise<void> {
+async function refreshAxList(fresh = false, texts = false): Promise<void> {
   if (axRefreshing) {
     await axRefreshing;
     if (!fresh) return;
@@ -374,7 +379,8 @@ async function refreshAxList(fresh = false): Promise<void> {
   axRefreshing = (async () => {
     try {
       const bg = bgTarget;
-      const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
+      const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(texts ? { texts: true } : {}), ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
+      if (texts) axTexts = r.ok && Array.isArray(r.texts) ? (r.texts as { text: string; x: number; y: number }[]) : [];
       if (bg && r.ok && Number(r.pid) !== bg.pid) bgTarget = null; // the user switched apps: the front app is the target again
       // Which app Skydive thinks the user is in, and how it decided: written whenever it changes (a Teams request
       // was once routed with Firefox's list and nothing showed why).
@@ -472,8 +478,24 @@ type Pending =
   | { kind: "planner"; text: string; timer: NodeJS.Timeout; resolve: (yes: boolean) => void };
 let pendingConfirm: Pending | null = null;
 
+const SOURCE_ZH: Record<string, string> = { capsule: "胶囊按钮", voice: "语音", text: "文字", countdown: "倒计时结束" };
+/** How a confirmation ended, as one line for the conversation. */
+function confirmOutcome(why: string, what: string): string {
+  const m = /^(yes|no) \((.+)\)$/.exec(why);
+  if (m) return `${m[1] === "yes" ? "已确认" : "已取消"}（${SOURCE_ZH[m[2]!] ?? m[2]}）：${what}`;
+  if (why === "timeout") return `没等到确认，30 秒后自动取消：${what}`;
+  if (why === "new request" || why === "replaced") return `被新的请求替换，没有执行：${what}`;
+  if (why === "emergency stop") return `已紧急停止，没有执行：${what}`;
+  return `已结束（${why}）：${what}`;
+}
+
+/** The confirmation that ended last (cancelled, timed out, replaced), for a yes / no that comes after it. */
+let lastEndedConfirm: { text: string; why: string; at: number } | null = null;
+
 function clearConfirm(why?: string): void {
   if (!pendingConfirm) return;
+  if (!String(why ?? "").startsWith("yes")) lastEndedConfirm = { text: pendingConfirm.text, why: String(why ?? ""), at: Date.now() };
+  if (why) bridge.note(confirmOutcome(why, pendingConfirm.text));
   clearTimeout(pendingConfirm.timer);
   if (why) log("skydive.confirm.end", { why });
   // A planner waiting on this question: anything but a yes (no, Esc, a new request, the timeout) is a no.
@@ -510,7 +532,12 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
   const p = pendingConfirm;
   if (!p) return false;
   clearConfirm(yes ? `yes (${source})` : `no (${source})`);
-  if (p.kind === "planner") { p.resolve(yes); if (yes) skydive.acting("已确认，接着做"); return true; }
+  if (p.kind === "planner") {
+    p.resolve(yes);
+    if (yes) skydive.acting("已确认，接着做");
+    else { skydive.acting("已取消，没有执行"); skydive.settle(); }
+    return true;
+  }
   if (!yes) {
     skydive.acting("已取消");
     skydive.settle();
@@ -580,6 +607,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
     const activate = rules.activate || inst.front;
     const r = await executor.send({ op: "open", name: appAlias(inst.name), activate }, 12000);
+    if (r.ok && activate && r.app) await frontApp(String(r.app));
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
@@ -766,6 +794,8 @@ function showGuide(steps: Step[], list: AxList): void {
 // ---- the planner loop (freefall's design; src/main/planner) -------------------------------------------------
 let plannerStop = false;
 let plannerRunning = false;
+/** Requests that came while the planner worked, in order. */
+const plannerQueue: string[] = [];
 const plannerStream = () => azureStream(codexCfg!.baseUrl!, apiKey!, () => state.settings.skydivePlannerModel || "gpt-6.1-terra");
 
 /** Ask on the capsule and wait (30 s → no), the way a confirmation for steps does. */
@@ -779,6 +809,12 @@ function plannerConfirm(what: string, why: string): Promise<boolean> {
     skydive.acting(`等你确认：${what}`);
     bridge.instruct(`这一步做了就撤不回：${what}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
   });
+}
+
+/** Bring an app to the front through LaunchServices: the helper's activate() is ignored on macOS 14+ for an app
+ *  already running ("Open Finder" left Finder behind, 2026-12-27). */
+function frontApp(app: string): Promise<void> {
+  return new Promise((res) => execFile("/usr/bin/open", ["-a", app], { timeout: 8000 }, () => res()));
 }
 
 /** What people call an app, to the app on this Mac ("my code editor" opened nothing, 2026-12-26). */
@@ -797,7 +833,15 @@ function appAlias(name: string): string {
 async function plannerOpen(target: string): Promise<{ ok: boolean; error?: string; app?: string }> {
   const t = target.trim();
   const sh = (args: string[]) => new Promise<{ ok: boolean; error?: string }>((res) => execFile("/usr/bin/open", args, (e) => res(e ? { ok: false, error: String(e.message).slice(0, 120) } : { ok: true })));
-  if (/^(https?|mailto):/i.test(t)) return sh([t]);
+  // A web link opens in the browser being worked in (Safari's test pages went to the default browser, Firefox, and
+  // the planner thought it was done, 2026-12-27); a mail draft in the default mail app.
+  if (/^https?:/i.test(t)) {
+    const browsers = ["Safari", "Google Chrome", "Firefox", "Microsoft Edge", "Arc", "Brave Browser"];
+    const front = axList?.app ?? "";
+    const b = browsers.find((x) => front === x || front.toLowerCase() === x.toLowerCase());
+    return { ...(await sh(b ? ["-a", b, t] : [t])), app: b ?? "default browser" };
+  }
+  if (/^mailto:/i.test(t)) return sh([t]);
   const home = os.homedir();
   const asPath = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : null;
   // A file: in the editor in front (the task's "in the code editor"), else its default app. Never something that runs
@@ -812,6 +856,7 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
   const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
+  if (r.ok && r.app) await frontApp(String(r.app));
   if (r.ok) bgTarget = null;
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
 }
@@ -829,10 +874,13 @@ function plannerDeps(): PlannerDeps {
   return {
     mode: () => (actMode() === "drive" ? "drive" : "background"),
     list: async () => {
-      await refreshAxList(true);
-      for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true); }
+      // One walk gives the elements and the window's text (labels, values, for questions and for windows without a
+      // usable screenshot); it was two walks a turn.
+      await refreshAxList(true, true);
+      for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true, true); }
       if (!axList) return null;
-      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable };
+      await loadMenus(axList.pid);
+      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable, texts: axTexts, menus: menusByPid.get(axList.pid) ?? [] };
     },
     shot: async (pid) => {
       // A password manager's window never goes to a model (the masks for shared frames, src/shared/masks.ts).
@@ -881,9 +929,17 @@ async function plannerAct(text: string): Promise<boolean | string> {
     let capTimer: NodeJS.Timeout | null = null;
     const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
     const r = await Promise.race([runPlanner(text, plannerDeps()), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
-    log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached });
+    const usd = costUsd(state.settings.skydivePlannerModel || "gpt-6.1-terra", r.usage);
+    log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
+    const spent = usd === null ? "" : ` · 约 $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
+    const outcome = (r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`
+      : r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 120)}`
+      : r.status === "stopped" ? "已停止"
+      : r.status === "asked" ? (r.text.startsWith("已取消") ? "" : `需要你：${r.text.slice(0, 160)}`)
+      : `没做完，交给 Codex：${r.text.slice(0, 120)}`);
+    if (outcome) bridge.note(outcome);
     if (r.status === "done") {
-      skydive.acting(r.text.slice(0, 80) || "已完成");
+      skydive.acting(r.text.slice(0, 600) || "已完成");
       bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案），时间、日期、数字、名字照原样说（例如 15:00 就说 15:00）。不要播报这条说明。`);
       return true;
     }
@@ -895,6 +951,11 @@ async function plannerAct(text: string): Promise<boolean | string> {
     return handToCodex(text);
   } finally {
     plannerRunning = false;
+    // The next queued request, unless Skydive was stopped meanwhile.
+    if (plannerQueue.length && skydive.state.active && !plannerStop) {
+      const next = plannerQueue.shift()!;
+      setTimeout(() => void plannerAct(next).then(() => settleSkydive()), 300);
+    } else if (plannerStop) plannerQueue.length = 0;
   }
 }
 
@@ -911,6 +972,15 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const ans = confirmAnswer(text);
     if (ans !== "other") return answerConfirm(ans === "yes", input);
     clearConfirm("new request");
+  } else if (lastEndedConfirm && Date.now() - lastEndedConfirm.at < 60_000 && confirmAnswer(text) !== "other") {
+    // A yes / no that arrives after the question ended: say what happened to it, never "确定什么？" (2026-12-27).
+    const e = lastEndedConfirm;
+    lastEndedConfirm = null;
+    const how = e.why.startsWith("timeout") ? "等了 30 秒没等到确认，已经自动取消" : e.why.startsWith("no") ? "已经取消" : "已经被新的请求替换";
+    log("skydive.confirm.late", { answer: confirmAnswer(text), why: e.why });
+    skydive.acting(`刚才那一步${how}，没有执行`);
+    bridge.instruct(`用户回答了“${text}”，但刚才要确认的那一步（${e.text}）${how}，没有执行。用一句话告诉用户这一点，并说要做的话请再说一遍请求。不要播报这条说明。`);
+    return true;
   }
   // The user chose the way: "直接做好 / 批量 / 后台做" → the backend at once; "我看着 / 一步步" → never quietly to the backend.
   const wantBackend = /直接(做|改|弄)好|批量|后台(做|处理|改)|交给(后台|codex|claude)/i.test(text);
@@ -956,12 +1026,20 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey) {
     prepared?.session.close(); prepared = null;
     if (input === "voice") answered = [];
-    // A new request while one still runs: the newest wins (the old one is stopped first, never left half-alive).
+    // A new request while one still runs (freefall's queue): "取消 / 停" stops it and drops the queue; anything else
+    // waits its turn and runs when the current one is done.
     if (plannerRunning) {
-      plannerStop = true;
-      executor.post({ op: "stopnow" });
-      for (let i = 0; i < 30 && plannerRunning; i++) await new Promise((r) => setTimeout(r, 100));
-      log("skydive.planner.replaced", { stillRunning: plannerRunning });
+      if (confirmAnswer(text) === "no" || /^(停|停下|停止|别做了|stop)/i.test(text.trim())) {
+        plannerStop = true; plannerQueue.length = 0;
+        executor.post({ op: "stopnow" });
+        bridge.note("已停止，排队的请求也已取消");
+        return true;
+      }
+      plannerQueue.push(text);
+      log("skydive.planner.queued", { waiting: plannerQueue.length });
+      bridge.note(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`);
+      bridge.instruct("用户又提了一个请求，已经排在当前任务后面，做完当前这个就接着做。用一句很短的话告诉用户。不要播报这条说明。");
+      return true;
     }
     return plannerAct(text);
   }
@@ -991,7 +1069,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       // The answer was on screen (the list's text): say it, instead of the voice model guessing (it said
       // "我查一下日历" and nothing more, 2026-12-26).
       log("skydive.reply", { chars: d.reply.length });
-      skydive.acting(d.reply.slice(0, 80));
+      skydive.acting(d.reply.slice(0, 600));
       bridge.instruct(`用户问：“${text}”。从屏幕上读到的答案是：${d.reply}。用一两句话把答案告诉用户，不要说你看不到。不要播报这条说明。`);
       return true;
     }
@@ -1204,7 +1282,7 @@ async function startSkydive(): Promise<void> {
   const effort = resolveSkydiveEffort(state.settings.skydiveEffort, model, state.codex.models);
   log("skydive.model", { model, effort });
   // Desktop taken by another agent: say so in the capsule, and do not open a session for nothing.
-  const st = await lease.status().catch(() => null);
+  const st = await lease.reclaimStale().catch(() => null);
   if (st?.busy) return void (await skydive.start(model, effort));
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });
@@ -1553,7 +1631,10 @@ async function startCodex(): Promise<void> {
         const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
         log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
         // Silent acting does not need Codex: a failed warm-up only costs the Codex path.
-        if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
+        // The warm-up ends while the planner already works on the first request: its "ready" must not replace
+        // "在做…" on the capsule (it did, 2026-12-27); only a failure is worth saying then.
+        if (plannerRunning && ok) { /* the planner's own status stands */ }
+        else if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
         else skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
         skydiveWarmText = "";
       }
