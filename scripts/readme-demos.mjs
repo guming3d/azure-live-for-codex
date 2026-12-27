@@ -227,7 +227,12 @@ try {
         const m = statSync(logFile).size;
         await untilPlanner(m, 120000);
       },
-      cleanup: async () => { osa('tell application "TextEdit" to close (every document whose name is "会议通知.txt") saving no'); silence(); },
+      cleanup: async () => {
+        osa('tell application "TextEdit" to close (every document whose name is "会议通知.txt") saving no');
+        // TextEdit was started for this scene: quit it when nothing else is open in it.
+        if (osa('tell application "TextEdit" to count documents') === "0") osa('tell application "TextEdit" to quit');
+        silence();
+      },
     });
   }
 
