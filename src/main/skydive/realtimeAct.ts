@@ -23,6 +23,8 @@ export interface AxList {
   app: string;
   pid: number;
   window: string;
+  /** The front window's file (AXDocument), as a path, when the app says. */
+  document?: string;
   focusedEditable: boolean;
   /** The focus is in a password field. */
   focusedSecure?: boolean;
@@ -50,13 +52,14 @@ export function actInstructions(list: AxList): string {
     "带 … 或 ... 的菜单命令会打开对话框：写到这条 menu 就停，应用会读对话框后让你接着做；" +
     "要按的按钮不在名单里、但名单里有明显通向它的页面或标签（例如 Teams 的 Meet now 在 Calendar 页）：先 press 那个页面，再写要按的按钮名，应用会切过去后接着做；" +
     "要找的人不在名单里（以前没聊过）：press 搜索框、type 名字、pick 这个人的名字（在搜索建议里点他），再接着做；" +
+    "要在下拉框（AXPopUpButton）里选一项：用 choose 填那一项、in 填下拉框的名字，不要先 press 下拉框；" +
     "在聊天里发消息：先 press 那个人的聊天行（或用上面的搜索找到他），再 press 输入框、type 内容，最后用 key return 发送，不要 press Send 按钮（网页聊天应用不响应它）；" +
     "用户说的东西属于另一个应用（提到别的应用名，或当前应用没有的东西，例如在浏览器里说“单元格”“幻灯片”“邮件”），不要用 act，用 handoff；" +
     "要在输入框里写字：先 press 这个输入框，再 type；要把输入框的内容改成别的（“改成”“换成”“填成”），type 时加 replace: true。只 press 输入框而不 type，不算做完；" +
     "名单里的元素只能做完一部分（例如要拖动滑块、但名单里没有滑块），不要只做一半；" +
     "用户要调节或修改某个值（亮度、音量、大小、时间等）、而名单里没有能直接改它的控件时，即使能先打开对应的页面，也不要用 act，用 handoff；" +
     "要操作的东西不在名单里、但看画面能找到，用 point_visually；需要读文件、跑命令、跨应用或要先判断再操作，用 handoff；" +
-    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。" +
+    "不是操作请求（提问、闲聊），用 not_an_action。用户问的是这个应用里的内容（几点、在哪、有几个、谁发的）：答案在名单的文字里，就用 not_an_action 并在 reply 里写答案；名单里看不到答案（要翻页、打开别的东西才看得到），用 handoff。不要输出文字。" +
     (list.skill ? `这个应用的用法：${list.skill}` : "") +
     (list.menus?.length ? `菜单命令（用 menu 执行，路径原样照抄；能用菜单完成的功能优先用菜单）：${list.menus.map((m) => m.path).join("；").slice(0, 14000)}。` : "") +
     (list.notes?.length ? notesLine(list.app, list.notes) : "")

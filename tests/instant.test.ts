@@ -33,8 +33,12 @@ describe("I1: instant commands need no model", () => {
     expect(parseInstant("再来一点", null)).toBeNull();
   });
   it("open an app by name (raw spelling kept)", () => {
-    expect(parseInstant("打开 Safari")).toEqual({ kind: "open", name: "Safari", label: "打开Safari" });
-    expect(parseInstant("帮我打开计算器。")).toEqual({ kind: "open", name: "计算器", label: "打开计算器" });
+    expect(parseInstant("打开 Safari")).toEqual({ kind: "open", name: "Safari", label: "打开Safari", front: true });
+    expect(parseInstant("帮我打开计算器。")).toEqual({ kind: "open", name: "计算器", label: "打开计算器", front: true });
+    expect(parseInstant("Open Calendar")).toMatchObject({ kind: "open", name: "Calendar", front: true });
+    expect(parseInstant("open the Notes app")).toMatchObject({ kind: "open", name: "Notes" });
+    expect(parseInstant("在后台打开计算器")).toBeNull(); // not a bare "打开 X": the model decides
+    expect(parseInstant("Open Safari in the background")).toMatchObject({ kind: "open", name: "Safari", front: false });
     expect(parseInstant("启动访达吧")).toMatchObject({ kind: "open", name: "访达" });
   });
   it("anything more is left to the model", () => {
@@ -51,3 +55,16 @@ describe("I1: instant commands need no model", () => {
     ]) expect(parseInstant(t), t).toBeNull();
   });
 });
+
+describe("app keys", () => {
+  it("PowerPoint: next / previous slide and end the show as keys", () => {
+    expect(parseInstant("下一页", null, 0, "Microsoft PowerPoint")).toMatchObject({ steps: [{ key: "right" }] });
+    expect(parseInstant("上一张幻灯片", null, 0, "Microsoft PowerPoint")).toMatchObject({ steps: [{ key: "left" }] });
+    expect(parseInstant("结束放映", null, 0, "Microsoft PowerPoint")).toMatchObject({ steps: [{ key: "escape" }] });
+  });
+  it("only in PowerPoint", () => {
+    expect(parseInstant("下一页", null, 0, "Firefox")).toBeNull();
+    expect(parseInstant("结束放映", null, 0, "")).toBeNull();
+  });
+});
+

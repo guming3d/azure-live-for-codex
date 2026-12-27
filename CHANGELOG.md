@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.2.5.0 (2026-12-27)
+
+The planner loop, after freefall (MIT, github.com/walidboulanouar/freefall): measured on freefall's own 100-case
+macOS suite, run in the owner's account (docs/FREEFALL-COMPARISON.md).
+
+### Added
+- **Planner loop** (`src/main/planner`): every turn the model (gpt-6.1-terra on Azure, a setting) gets the target
+  window's screenshot and its numbered accessibility elements, writes command lines, and each line runs as it
+  streams — through the gate — then the screen settles and the next turn sees the result. `done` written right after
+  acting is verified on the next screenshot. Codex takes over on `handoff`, no progress, or the limits.
+- freefall's line grammar and `open`-link checks, ported (6000/6000 of its recorded cases match); its macOS key rules
+  (delete / quit-close / send combos) and the Delete floor (562/562).
+- **macOS app actions** (`script {json}`): vetted AppleScript for Calendar (add, move, rename, find), Notes (add,
+  rename, append), Mail (flag, read, move) and Finder (new folder, duplicate, move, rename, reveal) inside the home
+  folder; never delete or send.
+- The user's own task list (`task add / done`), the date and time in every turn, answers that keep times and numbers
+  as on screen, `open` for files (in the editor in front), app aliases (code editor, browser, mail, settings).
+- Electron apps (VS Code, Slack, Teams desktop) are asked for their accessibility tree; Codex in Skydive gets the
+  screenshot and the front app, window and file.
+
+### Fixed
+- Computer use allowed in Settings no longer asks for every tool call (19 asks for one file copy).
+- Skydive returns to ready after every request (it stayed "acting"); typed requests show "working" at once.
+- The helper's full macOS key table (Cmd+D failed); it re-reads the target app's list when the one in hand is of
+  another app; a 1×1 utility dialog (Typeless) is not the target app.
+- The planner never hangs: model stream timeouts, a 125 s cap, the newest request replaces one still running.
+- A missing Codex workspace falls back to the home folder.
+
+### Verified (freefall's suite, owner's account, 23 cases run in both rounds)
+- Round 1 (0.2.4.2): 3/23, median of a pass 41.5 s. Round 2 (this build, partly): 14/23, median 19.9 s; editor 8/10
+  (was 0/10). Rest of the suite: rerun pending.
+
+## 0.2.4.2 (2026-12-26)
+
+### Fixed
+- **Skydive capsule: buttons cut off and not clickable.** A long line (a command, a path, a long request) made
+  the capsule wider than its window and pushed the mic / stop / 执行 / 取消 / 允许 buttons out of it, and the window
+  had a fixed height (76 / 196 pt), so a wrapped confirmation or a confirmation plus an approval cut the buttons off
+  at the bottom. The capsule is now never wider than its window, its window is as tall as its content (kept on the
+  display), buttons never shrink (they wrap), and long text shows two lines — a click shows all of it.
+- The main window's approval dialog: long commands scroll inside the dialog and the buttons stay at its bottom.
+- **Buttons cut off at the edge of the screen**: a window that sticks out past its display (a new Office window
+  cascaded off the edge, Stage Manager pushing it right, a display that became smaller) is moved back inside the
+  display's visible area when Skydive reads it, and shrunk only when it is larger than that
+  (`skydive.window.fit` in the log). Full-screen and minimised windows are left alone.
+- **Typing with a Chinese input method selected**: real key presses went into Sogou Pinyin's composition and never
+  reached Excel. While the helper types it switches to the ASCII keyboard layout and switches back afterwards.
+- **Excel**: its text boxes accept an accessibility write or Confirm and ignore it, and the name box takes no
+  keyboard focus. Office text boxes now get real keys and a real Return; a new `goto` step goes to a cell or
+  selects a range through Edit > Find > Go To... (a cell being edited is committed first; a wrong address is refused
+  and the dialog closed).
+- **Pop-up buttons**: a new `choose` step picks an entry of a pop-up / combo box by its title (Excel's Sort dialog:
+  column and order; "A to Z" and "Smallest to Largest" count as the same order).
+- Combo boxes (name box, font, size) are typed over instead of appended to ("A1" + "C3" became "A1C3").
+- A failed request cancels a dialog it opened, instead of leaving it to grey out every menu; a greyed-out menu
+  command says which dialog is open.
+- **A menu command ran twice**: when the change check saw nothing after a menu command (Excel's AutoFilter arrows, a
+  new sheet tab), the same steps ran again — the filter was switched back off, two sheets were added — and the
+  request still went to Codex. Steps that ran are never run again; a menu command already run for a request is
+  dropped if the model asks for it once more; a partly done request reports where it stopped.
+- **PowerPoint**: the slide's title and body boxes are not in the accessibility tree; the skill now types into them
+  by keys (Esc, Tab to the box, Return, type, Esc). In a slide show (no elements at all) 下一页 / 上一页 / 结束放映
+  are instant keys instead of a minute of Codex.
+- The helper lost Excel's process ("no target app" / "no element list") after a dialog closed; it now looks the
+  process up in the workspace's list too.
+
+### Verified
+- Capsule, rendered with a long confirmation and a long approval at 540 and 380 pt (headless Chrome): every
+  button inside the window, 8/8 layouts; installed app: window height follows the content (76 → 338 → 76 pt).
+  Not yet looked at: the main window's approval dialog with a long command.
+- `scripts/e2e-window-fit.mjs` (background, Excel not activated): right / bottom / left / larger than the display /
+  already inside — 5/5.
+- Excel (new workbook, typed requests through the installed app, all without Codex): headers, four cells, SUM,
+  AVERAGE, sort ascending through the Sort dialog, AutoFilter on, new sheet — **7/7** (7–15 s each).
+
 ## 0.2.4.1 (2026-12-26)
 
 ### Fixed

@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import { runPlanner, type HelperStep, type PlannerDeps } from "../src/main/planner/loop";
+import type { Stream } from "../src/main/planner/model";
+
+const ELS = [
+  { name: "New Note", role: "AXButton", x: 100, y: 50, w: 40, h: 20 },
+  { name: "Send", role: "AXButton", x: 200, y: 50, w: 40, h: 20 },
+  { name: "Search", role: "AXTextField", x: 300, y: 50, w: 120, h: 20 },
+];
+
+function deps(turns: string[], over: Partial<PlannerDeps> = {}) {
+  const acts: HelperStep[][] = [];
+  const asked: string[] = [];
+  const said: string[] = [];
+  let i = 0;
+  const stream: Stream = async (_t, onDelta) => {
+    const text = turns[Math.min(i++, turns.length - 1)]!;
+    for (const ch of text.match(/.{1,5}/gs) ?? []) onDelta(ch); // streamed in small pieces
+    return { usage: { input: 1000, output: 20, cached: 0 }, firstMs: 10, ms: 20 };
+  };
+  const d: PlannerDeps = {
+    mode: () => "background",
+    list: async () => ({ app: "Notes", pid: 42, window: "Notes", elements: ELS }),
+    shot: async () => ({ w: 1000, h: 500, x: 0, y: 0, sw: 1000, sh: 500, jpeg: "x" }),
+    act: async (_pid, steps) => { acts.push(steps); return { ok: true }; },
+    open: async () => ({ ok: true, app: "Notes" }),
+    click: async () => ({ ok: true }),
+    confirm: async (what) => { asked.push(what); return false; },
+    say: (t) => said.push(t),
+    status: () => {},
+    skill: () => "",
+    notes: () => [],
+    stream,
+    stopped: () => false,
+    log: () => {},
+    sleep: async () => {},
+    ...over,
+  };
+  return { d, acts, asked, said, turns: () => i };
+}
+
+describe("planner loop", () => {
+  it("runs each line as it comes, then verifies done on the next screenshot", async () => {
+    const t = deps(['press #1\ntype "Gift ideas"\npress return\ndone "made it"', 'done "Made a note called Gift ideas"']);
+    const r = await runPlanner("Make a new note called Gift ideas", t.d);
+    expect(t.acts).toEqual([[{ press: "New Note" }], [{ type: "Gift ideas" }], [{ key: "return" }]]);
+    expect(r).toMatchObject({ status: "done", text: "Made a note called Gift ideas", turns: 2 });
+    expect(r.usage.input).toBe(2000);
+  });
+  it("a risky element asks first; no means nothing runs", async () => {
+    const t = deps(["press #2"]);
+    const r = await runPlanner("Reply to Bob and send it", t.d);
+    expect(t.asked).toEqual(["按下「Send」"]);
+    expect(t.acts).toEqual([]);
+    expect(r.status).toBe("asked");
+  });
+  it("a yes runs it", async () => {
+    const t = deps(["press #2", 'done "sent"'], { confirm: async () => true });
+    const r = await runPlanner("send it", t.d);
+    expect(t.acts).toEqual([[{ press: "Send" }]]);
+    expect(r.status).toBe("done");
+  });
+  it("cmd+q and cmd+delete ask", async () => {
+    const t = deps(["press cmd+delete"]);
+    await runPlanner("move the file to the trash", t.d);
+    expect(t.asked).toEqual(["按 cmd+delete"]);
+  });
+  it("handoff goes to Codex", async () => {
+    const t = deps(['handoff "needs the terminal"']);
+    expect(await runPlanner("count lines in all python files", t.d)).toMatchObject({ status: "handoff", text: "needs the terminal" });
+  });
+  it("background mode refuses pointer clicks and says why", async () => {
+    let seen = "";
+    const t = deps(["click 120 60", 'press #1\ndone "ok"', 'done "ok"'], { stream: undefined as any });
+    let i = 0;
+    t.d.stream = async (turn, onDelta) => { if (i === 1) seen = turn.text; onDelta(["click 120 60", "press #1", 'done "ok"'][Math.min(i++, 2)]!); return { usage: null, firstMs: 1, ms: 1 }; };
+    const r = await runPlanner("new note", t.d);
+    expect(seen).toContain("click 120 60 → refused: pointer clicks are off in background mode");
+    expect(r.status).toBe("done");
+  });
+  it("a question is answered with done", async () => {
+    const t = deps(['done "The blue mug costs 12 EUR."']);
+    expect(await runPlanner("How much is the blue mug?", t.d)).toMatchObject({ status: "done", text: "The blue mug costs 12 EUR.", turns: 1 });
+  });
+  it("stops when asked to", async () => {
+    let stop = false;
+    const t = deps(['press #1\npress #3\ntype "x"'], { act: async () => { stop = true; return { ok: true }; }, stopped: () => stop });
+    expect((await runPlanner("x", t.d)).status).toBe("stopped");
+  });
+});
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { deletesSelection, judge } from "../src/main/planner/gate";
+
+describe("planner gate: parity with freefall", () => {
+  const fx = JSON.parse(readFileSync(path.join(__dirname, "../third_party/freefall-e2e/fixtures/delete_cases.json"), "utf8"));
+  it("the Delete floor matches freefall's 562 recorded cases", () => {
+    const bad: string[] = [];
+    for (const c of fx.cases) {
+      const got = deletesSelection(c.k, c.f.map((f: any) => ({ role: f.role, subrole: f.subrole, secure: f.secure, describe: f.d })));
+      if (got !== c.r) bad.push(`${JSON.stringify(c.k)} ${JSON.stringify(c.f.map((f: any) => f.role))}: got ${got} want ${c.r}`);
+    }
+    expect(fx.cases.length).toBe(562);
+    expect(bad.slice(0, 10)).toEqual([]);
+  });
+  it("macOS key rules: delete / quit-close / send ask, navigation does not", () => {
+    const press = (keys: string[]) => judge({ verb: "press", args: { keys }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, focus: [{ role: "AXTextField", describe: "f" }] });
+    expect(press(["cmd", "delete"])).toEqual({ kind: "confirm", why: "deletes: cmd+delete" });
+    expect(press(["cmd", "shift", "q"]).kind).toBe("confirm");
+    expect(press(["cmd", "return"]).kind).toBe("confirm");
+    expect(press(["cmd", "l"]).kind).toBe("allow");
+    expect(press(["delete"]).kind).toBe("allow"); // backspace in a text field
+  });
+});
+
+describe("planner task list", () => {
+  it("task add keeps the user's own list and answers from it", async () => {
+    const list: { id: number; title: string; done: boolean }[] = [];
+    const t = deps(['task add "renew passport"\ntask add "book the dentist"\ndone "Your list: renew passport, book the dentist"']);
+    t.d.tasks = { list: () => list, add: (title) => { list.push({ id: list.length + 1, title, done: false }); return list.length; }, done: () => true };
+    const r = await runPlanner("Add renew passport and book the dentist to my task list, then tell me what is on it", t.d);
+    expect(list.map((x) => x.title)).toEqual(["renew passport", "book the dentist"]);
+    expect(r).toMatchObject({ status: "done", turns: 1 });
+  });
+});
+
+import { asStr, scriptFor } from "../src/main/planner/appleActions";
+describe("planner AppleScript actions", () => {
+  it("quotes every value and builds dates from numbers", () => {
+    const r = scriptFor({ do: "calendar.add", title: 'Coffee "with" Sam', calendar: "Home", start: "2026-12-27 11:00", minutes: 30 }) as { lines: string[] };
+    expect(r.lines).toContain("set hours of sd to 11");
+    expect(r.lines.join("\n")).toContain(asStr('Coffee "with" Sam'));
+    expect(r.lines).toContain("set ed to sd + 30 * minutes");
+    expect(scriptFor({ do: "calendar.add", title: "x", start: "tomorrow 11am" })).toEqual({ error: 'start must be "YYYY-MM-DD HH:MM"' });
+    expect(asStr('a"b\\c')).toBe('"a\\"b\\\\c"');
+  });
+  it("a script line runs in order and its output goes back to the model", async () => {
+    const ran: string[][] = [];
+    let seen = "";
+    const t = deps(['script {"do":"calendar.find","title":"Dentist"}', 'done "Dentist is on 2026-12-28 at 15:00"']);
+    t.d.script = async (lines) => { ran.push(lines); return { ok: true, out: "Dentist — Monday 28 December 2026 at 15:00:00 — Home — " }; };
+    const s0 = t.d.stream;
+    let i = 0;
+    t.d.stream = async (turn, onDelta, sig) => { if (i++ === 1) seen = turn.text; return s0(turn, onDelta, sig); };
+    const r = await runPlanner("When is my dentist appointment?", t.d);
+    expect(ran.length).toBe(1);
+    expect(seen).toContain("Dentist — Monday 28 December 2026 at 15:00:00");
+    expect(r.status).toBe("done");
+  });
+});
+
+import { homePath } from "../src/main/planner/appleActions";
+describe("finder actions stay in the home folder", () => {
+  it("paths", () => {
+    expect(homePath("~/Documents/Reports", "/Users/a")).toBe("/Users/a/Documents/Reports");
+    expect(homePath("~/../etc", "/Users/a")).toBeNull();
+    expect(homePath("/etc/hosts", "/Users/a")).toBeNull();
+    expect(scriptFor({ do: "finder.newFolder", in: "~/Documents", name: "Taxes" }, "/Users/a")).toMatchObject({ lines: expect.arrayContaining(['make new folder at (POSIX file "/Users/a/Documents" as alias) with properties {name:"Taxes"}']) });
+    expect(scriptFor({ do: "finder.rename", path: "~/x", to: "a/b" }, "/Users/a")).toEqual({ error: "finder.rename needs a new name without /" });
+  });
+});

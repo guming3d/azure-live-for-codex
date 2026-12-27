@@ -43,21 +43,38 @@ export const APP_SKILLS: AppSkill[] = [
   {
     names: ["Microsoft Excel", "Excel"],
     text: [
-      "Excel：跳到单元格：press 名称框 name box，type 地址（如 A1），key return；然后 type 内容，key return 写入并下移。",
+      "Excel：跳到单元格或选中区域用 goto 步骤（goto A2、goto A1:B3），每个要写的单元格前都 goto 一次；然后 type 内容，key return 写入（下移）或 key tab（右移）。不要用名称框 name box（按下去光标进不去）。",
       "函数直接 type，如 =SUM(A2:A3)、=AVERAGE(B2:B3)。",
-      "排序：先选中区域（press name box，type A1:B3，key return），menu Data > Sort...，在对话框里选列和顺序再 press OK。",
+      "排序：goto A1:B3 选中区域，menu Data > Sort...；对话框里 choose 列名 in 「Sort by」后面那个下拉框（如 Sort by #2），choose Smallest to Largest（从小到大）或 Largest to Smallest（从大到小）in 顺序下拉框（名字是它现在的值，如 A to Z），再 press OK。",
       "筛选：menu Data > AutoFilter（再执行一次关闭）；清除筛选 Data > Clear Filters。透视表：选中区域后 menu Data > Summarize with PivotTable。",
-      "插入行列：Insert > Rows / Insert > Columns；新工作表：Insert > Sheet > Insert Sheet；图表：Insert > Chart > Column 等；冻结窗格：Window > Freeze Panes；跳到单元格也可 Edit > Find > Go To...。",
+      "插入行列：Insert > Rows / Insert > Columns；新工作表：Insert > Sheet > Insert Sheet；图表：Insert > Chart > Column 等；冻结窗格：Window > Freeze Panes。",
     ].join(""),
   },
   {
     names: ["Microsoft PowerPoint", "PowerPoint"],
     text: [
       "PowerPoint：新建幻灯片 menu Insert > New Slide；从当前页放映 Slide Show > Play from Current Slide，从头放映 Slide Show > Play from Start；图表 Insert > Chart > …。",
-      "在标题或正文写字：press 那个占位框（Title / Text placeholder 之类），type 内容。放映中下一页 key return，结束 key escape。",
+      "幻灯片里的标题框、正文框不在名单里，用键盘：key escape、key escape（取消选中），key tab 选中第 1 个框（标题），再 key tab 是第 2 个（正文）；选中后 key return 进入编辑，type 内容，key escape 退出编辑（框仍选中，再 key tab 到下一个）。正文多条要点：每条之间 key return。不要交给后台。",
+      "放映中：下一页 / 上一页 / 结束放映由应用直接按键完成。",
     ].join(""),
   },
 ];
+
+// Apple's own apps (freefall's suite, 2026-12-26).
+APP_SKILLS.push(
+  {
+    names: ["Notes", "备忘录"],
+    text: "Notes（备忘录）：新建：press New Note（或 menu File > New Note），新备忘录已经获得焦点，直接 type 标题，key return，再 type 正文；不要再 press 列表里的备忘录行（列表已经变了）。改标题：标题就是正文的第一行，没有单独的标题框——press 那条备忘录的行，再 focus 正文（textarea），press cmd+up 到开头，press shift+cmd+right 选中第一行，type 新标题（会替换选中的字）。往备忘录里加一行：focus 正文，press cmd+down 到末尾，press return，type 内容。",
+  },
+  {
+    names: ["Finder", "访达"],
+    text: "访达：复制一份：选中文件后 menu File > Duplicate；新建文件夹 menu File > New Folder，再 type 名字、key return；重命名：选中后 key return，type 新名字，key return；移到废纸篓 menu File > Move to Trash（要确认）。显示路径栏 View > Show Path Bar。",
+  },
+  {
+    names: ["Safari"],
+    text: "Safari：打开网页里的链接：press 页面里那个链接的名字；填表：press 输入框再 type；网址栏：menu File > Open Location…，type 网址，key return。",
+  },
+);
 
 export function skillFor(app: string | null | undefined): string {
   if (!app) return "";
