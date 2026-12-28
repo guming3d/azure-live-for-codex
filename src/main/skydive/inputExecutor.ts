@@ -18,9 +18,17 @@ export class InputExecutor {
 
   private ensure(): ChildProcessWithoutNullStreams {
     if (this.child && this.child.exitCode === null) return this.child;
-    const child = spawn(this.binary, [], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(this.binary, [], {
+      stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
+      ...(process.platform === "win32" ? { env: {
+        SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, USERPROFILE: process.env.USERPROFILE,
+        LOCALAPPDATA: process.env.LOCALAPPDATA, APPDATA: process.env.APPDATA, ProgramFiles: process.env.ProgramFiles,
+        "ProgramFiles(x86)": process.env["ProgramFiles(x86)"], PATH: process.env.PATH,
+      } } : {}),
+    });
     this.spawns++;
     readline.createInterface({ input: child.stdout }).on("line", (l) => {
+      if (this.child !== child) return;
       let j: any;
       try {
         j = JSON.parse(l);
@@ -31,10 +39,15 @@ export class InputExecutor {
       if (j && typeof j.event === "string") return void this.listeners.forEach((f) => f(j));
       this.queue.shift()?.(j);
     });
-    child.on("exit", () => {
+    const closed = () => {
+      if (this.child !== child) return;
       for (const cb of this.queue.splice(0)) cb({ ok: false, error: "executor exited" });
       this.child = null;
-    });
+      if (process.platform === "win32") this.listeners.forEach((f) => f({ event: "exit" }));
+    };
+    child.once("error", closed);
+    child.once("exit", closed);
+    child.stdin.on("error", () => child.kill());
     this.child = child;
     return child;
   }
@@ -43,7 +56,10 @@ export class InputExecutor {
     if (!this.available) return Promise.resolve({ ok: false, error: "executor missing" });
     const child = this.ensure();
     return new Promise((resolve) => {
-      const t = setTimeout(() => resolve({ ok: false, error: "timeout" }), timeoutMs);
+      const t = setTimeout(() => {
+        resolve({ ok: false, error: "timeout" });
+        if (process.platform === "win32" && this.child === child) child.kill();
+      }, timeoutMs);
       this.queue.push((r) => {
         clearTimeout(t);
         resolve(r);
@@ -69,5 +85,6 @@ export class InputExecutor {
   stop(): void {
     this.child?.kill();
     this.child = null;
+    for (const cb of this.queue.splice(0)) cb({ ok: false, refused: "stopped" });
   }
 }

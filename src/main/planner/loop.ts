@@ -14,6 +14,12 @@ export type HelperStep = { press: string } | { type: string; replace?: boolean }
 
 export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[]; menus?: { path: string; shortcut?: string }[] }
 export interface PlannerDeps {
+  instructions?: string;
+  signal?: AbortSignal;
+  preview?: (command: Command, element: AxElement | undefined, description: string) => void;
+  confirmStep?: (command: Command, element: AxElement | undefined) => boolean;
+  explicitHandoffOnly?: boolean;
+  office?: (json: string) => Promise<{ ok: boolean; error?: string }>;
   mode: () => ActMode;
   list: () => Promise<PlannerList | null>;
   shot: (pid: number) => Promise<Shot | null>;
@@ -90,13 +96,14 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     if (Date.now() - t0 > MAX_MS) return end("limit", tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
     const tList = Date.now();
     const list = await d.list();
+    if (d.stopped()) return end("stopped", "", turn - 1);
     if (!list) return end("failed", tr("读不到当前应用", "Could not read the app in use"), turn - 1);
     const tShot = Date.now();
     const shot = await d.shot(list.pid).catch(() => null);
     const clocks = { listMs: tShot - tList, shotMs: Date.now() - tShot }; // where a slow turn's time goes, before the model
     const table = elementTable(list.elements, shot, `t${turn}`);
     const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot), menus: list.menus })
-      + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
+      + (verifyDone ? "\n\nYou wrote done after acting last turn: check the refreshed state. If the task is complete, write done again; otherwise go on." : "");
     // Lines as they complete: our own `script {…}` and `handoff "…"` first, everything else in freefall's grammar.
     const queue: Parsed[] = [];
     let wake: (() => void) | null = null;
@@ -105,6 +112,8 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     let handoffReason: string | null = null;
     let pending = "", index = 0;
     const takeLine = (line: string) => {
+      const office = d.office && /^\s*office\s+(\{.*\})\s*$/.exec(line);
+      if (office) { queue.push({ verb: "office", args: { json: office[1]! }, raw: line.trim(), index: index++, source: null }); return; }
       const sm = /^\s*script\s+(\{.*\})\s*$/.exec(line);
       if (sm) { queue.push({ verb: "script", args: { json: sm[1]! }, raw: line.trim(), index: index++, source: null }); return; }
       const mm = /^\s*menu\s+"([^"]+)"\s*$/i.exec(line);
@@ -120,14 +129,17 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       while ((nl = pending.indexOf("\n")) >= 0) { takeLine(pending.slice(0, nl)); pending = pending.slice(nl + 1); }
       wake?.();
     };
-    const call = d.stream({ system: systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, ctrl.signal)
+    if (d.stopped()) return end("stopped", "", turn - 1);
+    let streamError: unknown;
+    const call = d.stream({ system: d.instructions ?? systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, d.signal ? AbortSignal.any([d.signal, ctrl.signal]) : ctrl.signal)
       .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, ...clocks, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
-      .catch((e) => { if (!ctrl.signal.aborted) throw e; })
-      .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
+      .catch((e) => { if (!ctrl.signal.aborted && !d.stopped()) streamError = e; })
+      .finally(() => { if (!streamError && pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
     let acted = false, actedUi = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
     try {
       while (!finished) {
+        if (streamError) throw streamError;
         if (!queue.length) {
           if (streamDone) break;
           await new Promise<void>((r) => { wake = r; });
@@ -155,16 +167,19 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       // The rest of this turn's text is not run, but the stream is let finish (≤ 2 s) so its token usage is known —
       // cutting it saves nothing (generated tokens are billed) and lost the usage of the turn.
       await Promise.race([call, sleep(2000)]);
+      if (streamError) throw streamError;
       if (!streamDone) ctrl.abort();
     } catch (e) {
+      ctrl.abort();
       d.log("planner.error", { turn, error: String(e).slice(0, 200) });
       return end("failed", String((e as Error).message ?? e), turn);
     }
+    if (d.stopped()) return end("stopped", "", turn);
     if (finished) return end(finished.status, finished.text, turn);
-    if (handoffReason !== null) return end("handoff", handoffReason, turn);
+    if (!d.explicitHandoffOnly && handoffReason !== null) return end("handoff", handoffReason, turn);
     if (!acted && !changed && !verifyDone) {
       // A turn with nothing done: once more with the rejection in view, then give up to Codex.
-      if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", tr("规划没有给出能执行的步骤", "The planner gave no step that could run"), turn);
+      if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end(d.explicitHandoffOnly ? "failed" : "handoff", tr("规划没有给出能执行的步骤", "The planner gave no step that could run"), turn);
     }
     if (actedUi || changed) {
       const why = await settle(d, signature(list), sleep);
@@ -182,9 +197,15 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
   const focus = list.focusedEditable ? [{ role: "AXTextField", describe: "a text field" }] : [];
   const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky, focus, app: list.app });
   if (v.kind === "deny") return { ok: false, note: `refused: ${v.why}`, stop: true };
-  if (v.kind === "confirm") {
-    const yes = await d.confirm(describe(c, el), v.why);
+  if (d.preview && !["say", "done", "wait", "note"].includes(c.verb)) {
+    const text = describe(c, el);
+    d.preview(c, el, text);
+    return { ok: true, note: "preview", final: { status: "asked", text } };
+  }
+  if (v.kind === "confirm" || d.confirmStep?.(c, el)) {
+    const yes = await d.confirm(describe(c, el), v.kind === "confirm" ? v.why : c.verb);
     if (!yes) return { ok: false, note: "the user said no", final: { status: "asked", text: tr("已取消，没有执行", "Cancelled, nothing done") } };
+    if (d.stopped()) return { ok: false, note: "stopped", final: { status: "stopped", text: "" } };
   }
   const helper = async (steps: HelperStep[], changes = false): Promise<Outcome> => {
     const r = await d.act(list.pid, steps);
@@ -232,6 +253,11 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
       return helper([{ menu: path }], /\.\.\.|…$/.test(path));
     }
     case "handoff": return { ok: true, note: "handed off", final: { status: "handoff", text: String(c.args.text) } };
+    case "office": {
+      const r = await d.office!(String(c.args.json));
+      return r.ok ? { ok: true, note: "created a new unsaved document", acted: true, changesScreen: true }
+        : { ok: false, note: r.error ?? "Office unavailable", final: { status: "failed", text: r.error ?? "Office unavailable" } };
+    }
     case "script": {
       if (!d.script) return { ok: false, note: "script actions are not available here", stop: false };
       const a = parseAction(String(c.args.json));
@@ -253,6 +279,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
 }
 
 function describe(c: Command, el?: AxElement): string {
+  if (c.verb === "office") return tr("在 Office 中新建未保存的文档", "Create a new unsaved Office document");
   if (c.verb === "el_press" && el) return tr(`按下「${el.name}」`, `press "${el.name}"`);
   if (c.verb === "el_type" && el) return tr(`在「${el.name}」里输入`, `type in "${el.name}"`);
   if (c.verb === "press") return `${tr("按", "press")} ${(c.args.keys as string[]).join("+")}`;

@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { findWindowsCli, windowsFileKey } from "../src/main/windows";
 import { WindowPicker } from "../src/main/windowPicker";
+import { officeRequest, runWindowsTask, type WindowsTask } from "../src/main/skydive/windowsPlanner";
 import { folderName } from "../src/shared/platform";
 
 describe("Windows launches", () => {
@@ -61,7 +62,7 @@ describe("Windows .env fallback", () => {
   });
 });
 
-describe("Windows window-only sharing", () => {
+describe("Windows capture picker", () => {
   const screen = { id: "screen:0:0" };
   const editor = { id: "window:123:0" };
   const other = { id: "window:456:0" };
@@ -87,5 +88,90 @@ describe("Windows window-only sharing", () => {
     expect(await picker.take(async () => [editor])).toBeUndefined();
     picker.select(other.id);
     expect(await picker.take(async () => [screen, editor])).toBeUndefined();
+  });
+
+  it("grants one specific display once, and revokes an in-flight choice when the picker changes", async () => {
+    const picker = new WindowPicker();
+    expect(picker.offer([editor, screen], "screen")).toEqual([screen]);
+    picker.select(screen.id);
+    const list = vi.fn(async () => [editor, screen]);
+    expect(await picker.take(list)).toBe(screen);
+    expect(list).toHaveBeenCalledWith("screen");
+    expect(await picker.take(list)).toBeUndefined();
+    picker.offer([screen], "screen");
+    picker.select(screen.id);
+    const pending = picker.take(list);
+    picker.offer([editor]);
+    expect(await pending).toBeUndefined();
+    picker.select(screen.id);
+    expect(await picker.take(list)).toBeUndefined();
+  });
+});
+
+describe("Windows Skydive planner", () => {
+  const button = { name: "Send", role: "AXButton", x: 90, y: 60, w: 24, h: 16 };
+  function scenario(...turns: string[]) {
+    const stop = new AbortController();
+    const send = vi.fn<WindowsTask["send"]>(async (cmd) => cmd.op === "list"
+      ? { ok: true, list: { app: "Edge", pid: 123, window: "Inbox", elements: [button] } }
+      : { ok: true });
+    const stream = vi.fn<WindowsTask["stream"]>(async (_turn, delta) => {
+      delta(turns.shift() ?? 'done "Finished"');
+      return { usage: null, firstMs: 1, ms: 2 };
+    });
+    const task: WindowsTask = {
+      signal: stop.signal, mode: "background", stream, send, confirm: vi.fn(async () => true),
+      guide: vi.fn(), notes: () => [], status: vi.fn(), log: vi.fn(),
+    };
+    return { task, stop, send, stream };
+  }
+
+  it.each(["guide", "dryRun"] as const)("only previews the next action in %s, including a proposed handoff", async (mode) => {
+    for (const line of ['press #1', 'handoff "Run a project task"', 'open "Word"']) {
+      const { task, send } = scenario(line);
+      const result = await runWindowsTask("Show me how", { ...task, mode });
+      expect(result.status).toBe("asked");
+      expect(send.mock.calls).toEqual([[{ op: "list" }]]);
+      expect(task.confirm).not.toHaveBeenCalled();
+      expect(task.guide).toHaveBeenCalledTimes(mode === "guide" && line === "press #1" ? 1 : 0);
+    }
+  });
+
+  it("checks a risky button, aborts during confirmation and drops queued work", async () => {
+    const { task, stop, send } = scenario('press #1\nopen "Notepad"');
+    task.confirm = vi.fn(async () => { stop.abort(); return true; });
+    expect((await runWindowsTask("Send my reply", task)).status).toBe("stopped");
+    expect(task.confirm).toHaveBeenCalledWith(expect.stringContaining("Send"), expect.any(String));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs a confirmed UIA action against the listed PID without activating the app, then rereads it", async () => {
+    const { task, send, stream } = scenario("press #1", 'done "Sent"');
+    vi.useFakeTimers();
+    try {
+      const result = runWindowsTask("Send my reply", task);
+      await vi.runAllTimersAsync();
+      expect(await result).toMatchObject({ status: "done", text: "Sent" });
+      expect(send.mock.calls[1]?.[0]).toEqual({ op: "act", pid: 123, steps: [{ press: "Send" }], activate: false });
+      expect(send.mock.calls[2]?.[0]).toEqual({ op: "list" });
+      expect(stream.mock.calls[1]?.[0].text).toContain("press #1 → ok");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("does not convert parsing failures into Codex work", async () => {
+    const rejected = scenario("press #999", "press #999");
+    expect((await runWindowsTask("Show current page", rejected.task)).status).toBe("failed");
+    const { task } = scenario('handoff "Review the project"');
+    expect((await runWindowsTask("Review the project", task)).status).toBe("handoff");
+  });
+
+  it("narrows Office requests to literal data for new unsaved documents", () => {
+    const excel = { app: "Excel", title: "Sales", labels: ["Q1", "Q2"], values: [240, 280], growth: true, chart: true };
+    expect(officeRequest(JSON.stringify({ ...excel, path: "existing.xlsx" }))).toEqual(excel);
+    expect(officeRequest('{"app":"Word","text":"Quarterly review","macro":"ignored"}')).toEqual({ app: "Word", text: "Quarterly review" });
+    for (const changes of [{ labels: ["Q1"] }, { title: " =A1" }, { labels: ["@SUM(1)", "Q2"] }, { values: [1, "2"] }, { app: "PowerShell" }]) {
+      expect(officeRequest(JSON.stringify({ ...excel, ...changes }))).toBeNull();
+    }
+    expect(officeRequest("{")).toBeNull();
   });
 });

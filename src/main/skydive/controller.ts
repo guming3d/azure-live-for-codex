@@ -52,6 +52,11 @@ export class SkydiveController {
     return this.st;
   }
 
+  /** Windows uses the local UI Automation helper instead of a macOS sky thread. */
+  windowsSession(model: string, message: string, paused = false): void {
+    this.set({ active: true, phase: "ready", paused, message, model, threadId: null, leaseHolder: null, confirm: null });
+  }
+
   private set(patch: Partial<SkydiveState>): void {
     if (patch.phase && patch.phase !== this.st.phase) this.deps.log?.("skydive.phase", { phase: patch.phase, message: redactText(patch.message ?? this.st.message ?? "") });
     this.st = { ...this.st, ...patch };
@@ -116,8 +121,8 @@ export class SkydiveController {
 
   async stop(): Promise<void> {
     if (!this.st.active) return;
-    await this.lease.release();
+    if (this.st.paused === undefined) await this.lease.release();
     this.warm = null;
-    this.set({ active: false, phase: "idle", message: null, threadId: null, leaseHolder: null, confirm: null });
+    this.set({ active: false, phase: "idle", paused: undefined, message: null, threadId: null, leaseHolder: null, confirm: null });
   }
 }

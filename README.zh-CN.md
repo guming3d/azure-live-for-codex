@@ -6,7 +6,7 @@
 
 [English](README.md) | **中文**
 
-**[Windows 11 x64 预览版](#windows-11-x64)**：支持语音、文字、摄像头和单窗口共享，也可以把项目任务交给本机的 Codex。下文的 Skydive 操作示例和桌面自动化测试结果仅适用于 macOS。
+**[Windows 11 x64 预览版](#windows-11-x64)**：可以打字给 Codex 派任务，和 GPT-Live 语音对话，也可以用 Skydive 操作所选屏幕上的应用。下文的操作示例和桌面自动化测试成绩来自 macOS。
 
 **对着 Mac 说一句话，它就替你在应用里做完。**
 
@@ -124,9 +124,12 @@ Skydive 的核心是一个**规划循环**（`src/main/planner`）：
 
 1. 安装 Node.js 24 和原生 [Codex CLI](https://developers.openai.com/codex/windows/)。把 `codex.exe` 所在目录加入 `PATH`，或在应用设置中填写完整路径。在 `%USERPROFILE%\.codex\config.toml`（或 `CODEX_HOME` 下的 `config.toml`）中配置 Azure provider，确保同一资源上有可用的 GPT-Live 部署。按 `env_key` 指定的名称设置 Windows 用户环境变量。如果未设置 `AZURE_OPENAI_API_KEY`，应用也会读取解压后与 `.exe` 同目录的 `.env` 文件；本地构建可直接使用仓库根目录的 `.env`。请勿分享此文件。
 2. 在仓库根目录用 PowerShell 或 Git Bash 依次运行 `npm ci` 和 `npm run make:win`。完整解压 `out\make\zip\win32\x64` 下的 ZIP，再打开 `Azure Live for Codex.exe`。预览版尚未签名。
-3. 选择项目后，直接输入任务，或开始语音通话，点 **+ → 共享窗口** 或 **摄像头**。Windows 版不会自动遮挡敏感信息，请先确认共享内容。暂不支持共享整个桌面或操作桌面应用。无需安装 Swift、WSL，也无需部署规划模型。
+3. 选择项目后，直接输入任务交给 Codex，或开始语音通话，点 **+** 共享窗口、摄像头或整个屏幕。仅共享画面不会开启桌面操作。
+4. 使用 **Skydive** 时，在同一 Azure 资源上配置规划模型部署（默认 `gpt-6.1-terra`）。点击左下角的 **Skydive** 或按 **Ctrl+Alt+Space**，选择屏幕后会接通语音并共享整个屏幕。Windows 版不会自动遮挡敏感信息，请先隐藏不想共享的内容。
 
-运行 `npm run test:win` 可在本机验证 ZIP，不调用 Azure。运行 `npm run test:win -- --with-codex` 还会检查本机 Codex 能否启动。
+通过顶部悬浮栏暂停或停止操作。切换到摄像头或单个窗口时，桌面操作会暂停。一秒内**连按两次 Esc**，即可停止操作、共享和语音。Windows 版通过 UI Automation 操作控件，不会按任意屏幕坐标点击。不同应用支持的操作有所不同；Office 专用操作需要桌面版 Excel 或 Word，只新建文档，不自动保存。
+
+运行 `npm run test:win` 可在本机验证 ZIP、WebRTC 通话和测试窗口，不调用 Azure。加上 `-- --with-codex` 还会检查本机 Codex 能否启动。
 
 ### macOS
 

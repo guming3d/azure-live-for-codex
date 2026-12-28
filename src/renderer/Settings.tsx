@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { formatNotes, parseNotes } from "../shared/notes";
 import { shortcutSymbols } from "../shared/shortcut";
+import { WINDOWS_SHORTCUTS } from "../shared/platform";
 import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type ModelOption, type Settings } from "../shared/types";
 import { Icon } from "./components/Icon";
 import { tr } from "../shared/i18n";
@@ -24,7 +25,7 @@ const pagesNav = (): { group: string; items: { id: PageId; label: string; icon: 
   {
     group: "Skydive",
     items: [
-      { id: "skydive", label: "Skydive", icon: "cursor", subtitle: tr("用语音直接操作电脑：快捷键、操作方式和模型", "Operate your Mac by voice: shortcut, act mode and models") },
+      { id: "skydive", label: "Skydive", icon: "cursor", subtitle: tr("用语音直接操作电脑：快捷键、操作方式和模型", "Operate your computer by voice: shortcut, act mode and models") },
       { id: "safety", label: tr("安全与备注", "Safety & notes"), icon: "hand", subtitle: tr("撤不回的操作、急停和每个应用的备注", "Actions that can't be undone, emergency stop and per-app notes") },
     ],
   },
@@ -115,7 +116,8 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
   const st = s.settings;
   const PAGES = pagesNav().filter((g) => api.capabilities.skydive || !g.items.some((p) => p.id === "skydive"));
   const ALL = PAGES.flatMap((g) => g.items);
-  const SHORTCUTS = shortcuts();
+  const windows = api.capabilities.windows;
+  const SHORTCUTS = windows ? WINDOWS_SHORTCUTS.map((id) => ({ id, note: "" })) : shortcuts();
   const pages: Record<PageId, React.ReactNode> = {
     general: (
       <>
@@ -208,7 +210,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
             </select>
           </Row>
           <Row title={tr("附上画面截图", "Attach a screenshot")} desc={tr("委派任务时附上当前共享画面的一张截图", "Attach one screenshot of what is being shared when handing off a task")}><Switch label={tr("附上画面截图", "Attach a screenshot")} checked={st.sendKeyframes} onChange={(v) => save({ sendKeyframes: v })} /></Row>
-          {api.capabilities.skydive && <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；每类操作都需要你确认", "Uses Codex's own computer-use tools; each kind of action needs your approval")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>}
+          {!windows && <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；每类操作都需要你确认", "Uses Codex's own computer-use tools; each kind of action needs your approval")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>}
         </Section>
       </>
     ),
@@ -217,12 +219,13 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
         <Section title={tr("开始和停止", "Start and stop")}>
           <Row title={tr("快捷键", "Shortcut")} desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? tr("：", ": ") + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}${tr("。开始或停止 Skydive；胶囊上的停止键也可以", ". Starts or stops Skydive; the stop button on the capsule works too")}`}>
             <select className="sselect" value={st.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
-              {SHORTCUTS.map((x) => <option key={x.id} value={x.id}>{shortcutSymbols(x.id)}</option>)}
+              {SHORTCUTS.map((x) => <option key={x.id} value={x.id}>{shortcutSymbols(x.id, windows)}</option>)}
             </select>
           </Row>
+          {s.skydive.shortcutUnavailable && <p className="hint">{tr("快捷键已被占用，请换一个，或使用侧栏按钮。", "Shortcut unavailable. Choose another or use the sidebar button.")}</p>}
         </Section>
         <Section title={tr("操作方式", "Act mode")}>
-          <Row title={tr("操作方式", "Act mode")} desc={modeDesc(st.skydiveActMode ?? "background")}>
+          <Row title={tr("操作方式", "Act mode")} desc={windows && st.skydiveActMode === "background" ? tr("优先使用 Windows UI Automation，不移动鼠标。打开应用时窗口可能出现在前台。", "Use Windows UI Automation without moving the pointer. Opening an app may bring its window forward.") : windows && st.skydiveActMode === "drive" ? tr("只向前台目标窗口发送按键。移动鼠标可暂停操作。", "Send keys only to the foreground target. Move the pointer to pause.") : modeDesc(st.skydiveActMode ?? "background")}>
             <select className="sselect" value={st.skydiveActMode ?? "background"} onChange={(e) => save({ skydiveActMode: e.target.value as Settings["skydiveActMode"] })}>
               <option value="background">{tr("后台（默认）", "Background (default)")}</option>
               <option value="drive">{tr("前台", "Foreground")}</option>
@@ -230,6 +233,9 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
               <option value="guide">{tr("引导", "Guide")}</option>
             </select>
           </Row>
+          {windows ? <Row title={tr("规划模型", "Planner deployment")} desc={tr("用于理解指令和选择 Windows 控件的 Azure 部署", "Azure deployment for interpreting requests and selecting Windows controls")}>
+            <input className="sinput" disabled={s.skydive.active} value={st.skydivePlannerModel} onChange={(e) => save({ skydivePlannerModel: e.target.value.trim() })} />
+          </Row> : <>
           <Row title={tr("走哪条路", "Route")} desc={routeDesc(st.skydiveRoute)}>
             <select className="sselect" value={st.skydiveRoute} onChange={(e) => save({ skydiveRoute: e.target.value as Settings["skydiveRoute"] })}>
               <option value="auto">{tr("自动（推荐）", "Auto (recommended)")}</option>
@@ -239,8 +245,9 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
           <Row title={tr("快速操作", "Fast actions")} desc={tr("需要“辅助功能”权限：应用直接点击和输入，不经过 Codex", "Needs the Accessibility permission: the app clicks and types directly, without Codex")}><Switch label={tr("快速操作", "Fast actions")} checked={st.skydiveDirectClick} onChange={(v) => save({ skydiveDirectClick: v })} /></Row>
           <Row title={tr("移动鼠标时暂停 Codex 的操作", "Pause Codex when you move the mouse")} desc={tr("实验性：分不清是你还是 Codex 的工具在移动指针，可能误停", "Experimental: it can't tell whether you or Codex's tools moved the pointer, so it may stop by mistake")}><Switch label={tr("移动鼠标时暂停", "Pause on mouse move")} checked={st.skydiveMouseTakeover} onChange={(v) => save({ skydiveMouseTakeover: v })} /></Row>
+          </>}
         </Section>
-        <Section title={tr("静默操作", "Silent acting")}>
+        {!windows && <><Section title={tr("静默操作", "Silent acting")}>
           {(() => {
             const cur = st.skydiveRealtimeModel;
             const known = REALTIME_MODEL_CANDIDATES.some((c) => c.id === cur);
@@ -279,7 +286,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
               {((skyModel ?? model)?.efforts?.length ? (skyModel ?? model)!.efforts : ["low"]).map((e) => <option key={e} value={e}>{e}{e === "low" ? tr("（默认）", " (default)") : ""}</option>)}
             </select>
           </Row>
-        </Section>
+        </Section></>}
       </>
     ),
     safety: (
@@ -287,7 +294,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
         <Section title={tr("由应用把关", "Guarded by the app")}>
           <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={tr("发送、删除、付款、提交、退出、关闭等，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行", "Send, delete, pay, submit, quit, close and the like wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically")} />
           <Row title={tr("密码", "Passwords")} desc={tr("从不替你输入密码；密码框不读取内容，也不往里输入", "Never types a password for you; password fields are never read or typed into")} />
-          <Row title={tr("急停", "Emergency stop")} desc={tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; Skydive stays on")} />
+          <Row title={tr("急停", "Emergency stop")} desc={windows ? tr("一秒内连按两次 Esc，停止 Skydive、共享和语音。已完成的操作不会撤销。", "Press Esc twice in one second to stop Skydive, sharing and voice. Completed actions are not undone.") : tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; Skydive stays on")} />
         </Section>
         <Section title={tr("应用备注", "App notes")}>
           <Row wide title={tr("每个应用的备注", "Notes per app")} desc={tr("每行一条，写成“应用名：备注”；只在操作这个应用时发给模型，不能取消确认。每个应用最多 5 条。", "One per line, as \"App: note\"; sent to the model only while operating that app, and can't turn off confirmations. Up to 5 per app.")}>
@@ -300,11 +307,11 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
       <>
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
           <Row title="GPT-Live" desc={api.capabilities.desktopSharing ? tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time") : tr("通话时发送麦克风音频。共享期间会持续发送所选窗口或摄像头的画面，敏感信息不会自动遮挡。", "Microphone audio during calls and the selected window or camera while sharing. Sensitive content is not automatically masked.")} />
-          {api.capabilities.skydive && <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />}
+          {windows ? <Row title="Skydive" desc={tr("操作时会发送目标窗口的控件、可见文字和应用备注。屏幕共享不会自动遮挡敏感信息。", "App controls, visible text and notes are sent while acting. Sensitive screen content is not automatically masked.")} /> : <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />}
           <Row title="Codex" desc={api.capabilities.windows ? tr("后台任务的请求、Codex 读取的文件，以及启用截图时的共享画面截图。", "Task requests, files read by Codex and, if enabled, one screenshot of the shared content.") : tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
         <Section title={tr("留在本机", "Stays on your device")}>
-          {api.capabilities.desktopSharing && <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>
+          {!windows && <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>
             <Switch label={tr("涂黑密码管理器", "Black out password managers")} checked={st.maskPasswordApps ?? true} onChange={(v) => save({ maskPasswordApps: v })} />
           </Row>}
           <Row title={tr("日志", "Log")} desc={tr("不记录输入的文字，只记长度；不含密钥", "Typed text is never logged, only its length; no keys")} />

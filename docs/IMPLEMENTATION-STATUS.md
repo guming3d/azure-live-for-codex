@@ -3,7 +3,11 @@
 Legend: **M** unit-tested with mocks · **A** verified against real Azure · **C** verified with real
 Codex · **H** still needs the owner's hands-on / listening check. Details: [`VERIFICATION.md`](VERIFICATION.md).
 
-**Windows 11 x64 preview (0.2.7.4)** — **M**: native CLI lookup, Windows paths, `.env` fallback for `AZURE_OPENAI_API_KEY` and window-only selection. **C**: extracted ZIP started native Codex 0.172.0 with an isolated profile (no model turn). `npm run test:win` passed locally with an external `.env` fixture (key absent from renderer state), English and Chinese UI, synthetic mic/camera, a real test window, rejected desktop/replayed selections and Skydive disabled. **A**: Azure created three `gpt-live-1.2` voice preview sessions (HTTP 201). **H**: audible playback, live voice/video calls, physical devices and end-to-end project tasks on Windows. Full desktop sharing, password masking and desktop automation remain macOS-only. The table below describes the macOS implementation.
+**Windows 11 x64 preview (0.2.7.4)** — **M**: native CLI lookup, Windows paths, `.env` fallback, one-use window/display selection, Windows planner with mocked streaming, confirmation cancellation, guide/rehearsal, explicit handoff and Office data validation. **C**: the extracted ZIP started native Codex with an isolated profile (no model turn). **A**: Azure created three `gpt-live-1.2` voice preview sessions (HTTP 201), not a Skydive call.
+
+Windows offline checks (`npm run test:win`): packaged English/Chinese UI, external `.env` fixture (key absent from renderer state), selected-window and monitor capture, local WebRTC with synthetic devices, floating controls, credential request refusal, pause on camera switch, display re-selection and stop. A test-only WinForms window exercises real UI Automation input, button invocation, password-field exclusion, stale targets, simulated mouse takeover and stop/re-arm. The release helper uses UI Automation and restricted foreground keyboard input; no coordinate-click fallback or screen masking.
+
+**H**: live Azure voice/video and planner together, physical devices, multi-monitor DPI, global hotkeys, foreground input, individual Windows apps (Notepad, Calculator, Edge, Explorer, desktop Excel/Word) and Codex project turns. Office actions are limited to new unsaved documents. The table below describes the macOS implementation.
 
 | Req | Feature | Version | State |
 |---|---|---|---|

@@ -3,6 +3,7 @@ import { basename, dirname, join, win32 } from "node:path";
 import { parseEnv } from "node:util";
 import type { Settings } from "../shared/types";
 import { tr } from "../shared/i18n";
+import { WINDOWS_SHORTCUTS } from "../shared/platform";
 
 function isFile(file: string): boolean {
   try {
@@ -45,7 +46,12 @@ export function findWindowsCli(name: string, override: string, envPath: string |
 }
 
 export function windowsSettings(settings: Settings): Settings {
-  return { ...settings, allowComputerUse: false, skydiveDirectClick: false, maskPasswordApps: false, backend: "codex" };
+  return {
+    ...settings, allowComputerUse: false, skydiveDirectClick: false, maskPasswordApps: false, backend: "codex",
+    skydiveShortcut: WINDOWS_SHORTCUTS.find((s) => s === settings.skydiveShortcut) ?? WINDOWS_SHORTCUTS[0],
+    skydiveRealtimeModel: "",
+    skydiveActMode: (["background", "drive", "dryRun", "guide"] as const).find((m) => m === settings.skydiveActMode) ?? "background",
+  };
 }
 
 export function windowsSetupProblems(foundCli: boolean, foundConfig: boolean, missingKey: string | null): string[] {

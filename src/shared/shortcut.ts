@@ -2,7 +2,8 @@
 const SYMBOL: Record<string, string> = { control: "⌃", ctrl: "⌃", option: "⌥", alt: "⌥", shift: "⇧", command: "⌘", cmd: "⌘", commandorcontrol: "⌘", cmdorctrl: "⌘" };
 const ORDER = ["⌃", "⌥", "⇧", "⌘"];
 
-export function shortcutSymbols(accel: string | null | undefined): string {
+export function shortcutSymbols(accel: string | null | undefined, windows = false): string {
+  if (windows) return (accel ?? "").replace("Control+", "Ctrl+");
   const parts = (accel || "Control+Space").split("+").map((p) => p.trim()).filter(Boolean);
   const mods = parts.filter((p) => SYMBOL[p.toLowerCase()]).map((p) => SYMBOL[p.toLowerCase()]!);
   const keys = parts.filter((p) => !SYMBOL[p.toLowerCase()]);

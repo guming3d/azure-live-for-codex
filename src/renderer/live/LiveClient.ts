@@ -244,27 +244,30 @@ export class LiveClient {
   }
 
   /** Share a window or the whole screen chosen in our picker (sourceId from desktopCapturer). */
-  async shareSource(kind: "window" | "screen", sourceId: string, label: string): Promise<void> {
-    if (!this.requireVideo()) return;
+  async shareSource(kind: "window" | "screen", sourceId: string, label: string): Promise<boolean> {
+    if (!this.requireVideo()) return false;
+    const pc = this.pc;
     try {
       await this.api.selectCaptureSource(sourceId);
       const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
       const track = s.getVideoTracks()[0]!;
       // With the system picker the user may pick a window or a display; report what was chosen.
       const surface = (track.getSettings() as { displaySurface?: string }).displaySurface;
-      if (!this.api.capabilities.desktopSharing && (kind !== "window" || (surface && surface !== "window"))) {
+      if (pc !== this.pc || (this.api.capabilities.windows && surface && surface !== (kind === "screen" ? "monitor" : "window"))) {
         track.stop();
-        this.ev.onError(tr("只能共享所选窗口。请重新选择窗口。", "Only the selected window can be shared. Choose a window again."));
-        return;
+        this.ev.onError(tr("共享来源已更改，请重新选择。", "The capture source changed. Choose it again."));
+        return false;
       }
       const actualKind = surface === "monitor" ? "screen" : surface === "window" ? "window" : kind;
       const actualLabel = sourceId === "system" ? (track.label && !/^(screen|window):/.test(track.label) ? track.label : actualKind === "window" ? tr("所选窗口", "Selected window") : tr("整个桌面", "Whole desktop")) : label;
       await this.useVideo(track, actualKind, actualLabel);
+      return true;
     } catch (e) {
       this.ev.onError(this.api.capabilities.windows
-        ? tr("无法共享所选窗口。请确认窗口仍然打开，然后重新选择。", "Could not share the selected window. Make sure it is still open and choose it again.")
+        ? tr("无法共享所选画面，请确认屏幕或窗口仍然可用，然后重新选择。", "Check that the screen or window is still available and choose it again.")
         : tr(`无法共享${kind === "window" ? "窗口" : "桌面"}：${(e as Error).message}。如果是首次使用，请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用并重启。`, `Could not share the ${kind === "window" ? "window" : "desktop"}: ${(e as Error).message}. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording and restart it.`));
     }
+    return false;
   }
 
   async stopShare(): Promise<void> {
@@ -408,13 +411,17 @@ export class LiveClient {
   }
 
   /** Graceful close: session.close, wait for session.closed, then release media. */
-  async close(reason = "user"): Promise<void> {
+  async close(reason = "user", immediate = false): Promise<void> {
     if (!this.pc) {
       // Nothing left here, but the app may still show a call (its media was already gone): end it there too.
       this.api.liveEnded(this.lastSessionId ?? "", reason);
       return;
     }
     this.closing = true;
+    if (immediate) {
+      if (this.dc?.readyState === "open") this.sendLocal({ type: "session.close" });
+      return this.teardown(reason);
+    }
     if (this.dc?.readyState === "open") {
       const closed = new Promise<void>((resolve) => {
         // The service can take a few seconds to confirm while context is still being injected

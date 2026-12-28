@@ -505,13 +505,18 @@ export class DelegationBridge {
       const override = this.deps.promptOverride?.(task.request) ?? null;
       // Skydive's own prompt too: it used to skip the screenshot, so Codex never saw the screen in Skydive and asked
       // which folder config.json was in while it stood open in the editor (2026-12-26, freefall's suite).
-      if (this.share.kind !== "none" && this.deps.sendKeyframes()) {
+      if (!task.cancelRequested && this.share.kind !== "none" && this.deps.sendKeyframes()) {
         const p = await this.deps.captureKeyframe().catch(() => null);
         if (p) {
           imagePaths.push(p);
           task.keyframe = true;
           this.step(task, "info", tr("已附上当前共享画面的截图", "Attached a screenshot of what is being shared"), true);
         }
+      }
+      if (task.cancelRequested) {
+        this.finish(task, { status: "interrupted" });
+        this.deps.onChange();
+        return;
       }
       const prompt = override ? override + (task.keyframe ? "\n附图是用户此刻的屏幕（共享画面的截图）。" : "") : buildTaskPrompt({
         // task.request may have grown if the user added instructions while the turn was being prepared.
@@ -539,6 +544,7 @@ export class DelegationBridge {
   }
 
   private async steer(task: Task, text: string, delegationId: string | null): Promise<void> {
+    if (task.cancelRequested) return;
     task.steers.push(text);
     this.step(task, "steer", tr(`补充指令：${text}`, `Added: ${text}`), true);
     this.deps.onChange();

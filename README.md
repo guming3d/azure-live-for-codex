@@ -6,7 +6,7 @@
 
 **English** | [中文](README.zh-CN.md)
 
-**[Windows 11 x64 preview](#windows-11-x64)**: voice, text, camera, one selected window and local Codex tasks. The Skydive walkthrough and desktop automation results below are for macOS.
+**[Windows 11 x64 preview](#windows-11-x64)**: type to Codex, talk to GPT-Live, or use Skydive to operate apps on a display you choose. The walkthrough and desktop automation scores below are for macOS.
 
 **Say one sentence to your Mac, and it gets the job done in your apps.**
 
@@ -126,9 +126,12 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 1. Install Node.js 24 and the native [Codex CLI](https://developers.openai.com/codex/windows/). Put `codex.exe` on `PATH` or choose its full path in Settings. Configure the Azure provider in `%USERPROFILE%\.codex\config.toml` (or `CODEX_HOME`) and use a GPT-Live deployment on that resource. Set the provider's `env_key` as a Windows user environment variable. If `AZURE_OPENAI_API_KEY` is unset, the app also checks `.env` beside the extracted executable or in the repository root for local builds. Never share this file.
 2. From the repository root in PowerShell or Git Bash, run `npm ci`, then `npm run make:win`. Extract the **entire** ZIP under `out\make\zip\win32\x64` and open `Azure Live for Codex.exe`. The preview is unsigned.
-3. Choose a project. Type a task or start a call and select **+ → Share window** or **Camera**. Only share content you intend to send: Windows has no automatic masking, full-desktop sharing or desktop control. No Swift, WSL or planner deployment is needed.
+3. Choose a project. Type a task for Codex, or start a voice call and use **+** to share a window, camera or display. Sharing alone does not enable control.
+4. For **Skydive**, configure a planner deployment on the same Azure resource (default `gpt-6.1-terra`). Click **Skydive** at the bottom left or press **Ctrl+Alt+Space**, then choose a display. This starts voice and shares the whole display. Hide sensitive information first: there is no automatic masking on Windows.
 
-`npm run test:win` checks the ZIP locally without Azure. Use `npm run test:win -- --with-codex` to also check native Codex startup.
+Use the floating bar to pause or stop. Switching to a camera or window pauses control. Press **Esc twice** within one second to stop control, sharing and voice. Windows uses UI Automation, not arbitrary screen coordinates. App support varies; the Office actions require desktop Excel or Word and create new, unsaved documents only.
+
+`npm run test:win` checks the ZIP, a local WebRTC call and a test window without Azure. Add `-- --with-codex` to check native Codex startup.
 
 ### macOS
 

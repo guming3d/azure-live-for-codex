@@ -224,6 +224,8 @@ export type SkydivePhase = "idle" | "starting" | "ready" | "acting" | "blocked" 
 
 export interface SkydiveState {
   active: boolean;
+  paused?: boolean;
+  shortcutUnavailable?: boolean;
   phase: SkydivePhase;
   message: string | null;
   model: string | null;
@@ -317,7 +319,7 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  skydive(cmd: "start" | "activate" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
@@ -326,6 +328,7 @@ export interface RendererApi {
 }
 
 export type UiCommand =
+  | { type: "chooseDesktop" }
   | { type: "startVoice"; shareDesktop: boolean }
   | { type: "endVoice" }
   | { type: "toggleMic" }

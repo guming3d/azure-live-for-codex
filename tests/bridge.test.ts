@@ -173,6 +173,15 @@ describe("DelegationBridge", () => {
     expect(h.bridge.task?.status).toBe("running");
   });
 
+  it("does not start a Codex handoff cancelled while the thread was being prepared", async () => {
+    const h = harness();
+    const preparing = h.bridge.runTask("Check the project");
+    await h.bridge.cancelTask();
+    await preparing;
+    expect(h.turns).toHaveLength(0);
+    expect(h.bridge.task?.status).toBe("interrupted");
+  });
+
   it("cancel interrupts the turn and says cancellation does not roll back", async () => {
     const h = harness();
     h.ev("s1", started("s1"));

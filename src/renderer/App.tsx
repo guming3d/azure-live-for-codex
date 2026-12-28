@@ -28,7 +28,7 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [micMuted, setMicMuted] = useState(false);
   const [share, setShare] = useState<Share>({ kind: "none", label: null, track: null });
-  const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);
+  const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[]; skydive: boolean } | null>(null);
   const [videoFallback, setVideoFallback] = useState<string | null>(null);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [typed, setTyped] = useState("");
@@ -120,15 +120,22 @@ export function App() {
   // Commands from the main process (Skydive start/stop, capsule buttons) and Esc twice to stop.
   useEffect(() => {
     const off = api.onUiCommand(async (cmd) => {
-      if (cmd.type === "startVoice") {
+      if (cmd.type === "chooseDesktop") {
+        setSettingsOpen(false);
+        if (picker?.skydive) dismissPicker();
+        else if (!busy) await openPicker("screen", true);
+      } else if (cmd.type === "startVoice") {
         if (!client.sessionId) await startCall();
         if (api.capabilities.desktopSharing && cmd.shareDesktop && client.sessionId) {
           const screens = await api.listCaptureSources("screen").catch((e) => (setToast((e as Error).message), []));
           if (screens[0]) await client.shareSource("screen", screens[0].id, screens[0].name);
         }
       } else if (cmd.type === "endVoice") {
-        await client.stopShare();
-        await client.close("user");
+        if (api.capabilities.windows) await client.close("user", true);
+        else {
+          await client.stopShare();
+          await client.close("user");
+        }
       } else if (cmd.type === "masks") {
         client.setMasks(cmd.rects);
       } else if (cmd.type === "toggleMic") {
@@ -139,6 +146,7 @@ export function App() {
     });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (api.capabilities.windows && picker) dismissPicker();
       const tag = (document.activeElement?.tagName ?? "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       const now = Date.now();
@@ -177,15 +185,36 @@ export function App() {
     if (!r.ok && r.videoRelated) setVideoFallback(r.error ?? tr("视频协商失败", "Video negotiation failed"));
   }
 
-  async function openPicker(kind: "window" | "screen") {
+  async function openPicker(kind: "window" | "screen", skydive = false) {
     setMenu(null);
     try {
       const sources = await api.listCaptureSources(kind);
-      if (kind === "screen" && sources.length === 1) return void client.shareSource("screen", sources[0]!.id, sources[0]!.name);
-      setPicker({ kind, sources });
+      if (!api.capabilities.windows && kind === "screen" && sources.length === 1) return void client.shareSource("screen", sources[0]!.id, sources[0]!.name);
+      setPicker({ kind, sources, skydive });
     } catch (e) {
       setToast((e as Error).message);
     }
+  }
+
+  async function chooseSource(src: CaptureSource) {
+    setPicker(null);
+    const start = picker?.skydive && !client.sessionId;
+    if (start) await startCall();
+    if (!client.sessionId) return;
+    if (s?.skydive.active && api.capabilities.windows) await api.skydive("pause");
+    const shared = await client.shareSource(src.kind, src.id, src.name);
+    if (!picker?.skydive) return;
+    if (shared) {
+      await api.skydive("activate", src.id);
+      if ((await api.getState())?.skydive.active) return;
+      await client.stopShare();
+    }
+    if (start && client.sessionId) await client.close("user", true);
+  }
+
+  function dismissPicker() {
+    setPicker(null);
+    if (api.capabilities.windows) void api.selectCaptureSource("");
   }
 
   function submit() {
@@ -254,10 +283,10 @@ export function App() {
         </div>
 
         <div className="side-footer">
-          {api.capabilities.skydive && <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `Skydive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+          {api.capabilities.skydive && <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} disabled={api.capabilities.windows && !s.skydive.active && (busy || taskActive)} title={api.capabilities.windows ? tr("Skydive：用语音操作共享屏幕上的应用", "Skydive: operate apps on the shared display by voice") : tr(`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `Skydive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
             <Icon name="cursor" size={16} />
             <span>Skydive</span>
-            <kbd>{shortcutSymbols(s.settings.skydiveShortcut)}</kbd>
+            {!s.skydive.shortcutUnavailable && <kbd>{shortcutSymbols(s.settings.skydiveShortcut, api.capabilities.windows)}</kbd>}
           </button>}
           <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>
             <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />
@@ -326,13 +355,13 @@ export function App() {
               <button className="icon-btn" title={tr("共享画面", "Share screen")} disabled={!inCall || !live.withVideo} onClick={() => setMenu(menu === "plus" ? null : "plus")}><Icon name="plus" /></button>
               {menu === "plus" && (
                 <div className="menu up">
-                  <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>
+                  <button onClick={async () => { setMenu(null); if (api.capabilities.windows && s.skydive.active) await api.skydive("pause"); await client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>
                   <button onClick={() => {
                     if (!api.capabilities.systemPicker) return void openPicker("window");
                     setMenu(null);
                     void client.shareSource("window", "system", tr("所选窗口", "Selected window"));
                   }}><Icon name="window" />{tr("共享窗口", "Share window")}</button>
-                  {api.capabilities.desktopSharing && <button onClick={() => void openPicker("screen")}><Icon name="monitor" />{tr("共享桌面", "Share desktop")}</button>}
+                  {api.capabilities.desktopSharing && <button onClick={() => void openPicker("screen", api.capabilities.windows && s.skydive.active)}><Icon name="monitor" />{tr("共享桌面", "Share desktop")}</button>}
                   <button disabled={share.kind === "none"} onClick={() => { setMenu(null); void client.stopShare(); }}><Icon name="stop" />{tr("停止共享", "Stop sharing")}</button>
                 </div>
               )}
@@ -373,7 +402,10 @@ export function App() {
             {typed.trim() ? (
               <button className="round send" title={tr("发送", "Send")} onClick={submit}><Icon name="arrow-up" /></button>
             ) : inCall ? (
-              <button className="round end" title={tr("结束语音", "End voice")} onClick={() => { if (Date.now() - startClickAt.current >= 800) void client.close("user"); }}><Icon name="x" /></button>
+              <button className="round end" title={tr("结束语音", "End voice")} onClick={() => {
+                if (api.capabilities.windows && s.skydive.active) void api.skydive("stop", "hang-up");
+                else if (Date.now() - startClickAt.current >= 800) void client.close("user");
+              }}><Icon name="x" /></button>
             ) : (
               <button className="round voice" title={tr("开始语音", "Start voice")} disabled={busy} onClick={() => void startCall()}><Icon name="waveform" /></button>
             )}
@@ -401,13 +433,16 @@ export function App() {
       )}
 
       {picker && (
-        <Modal title={picker.kind === "window" ? tr("选择要共享的窗口", "Choose a window to share") : tr("选择要共享的屏幕", "Choose a screen to share")} wide onClose={() => setPicker(null)}>
+        <Modal title={picker.skydive ? tr("Skydive · 选择屏幕", "Skydive · Choose a display") : picker.kind === "window" ? tr("选择要共享的窗口", "Choose a window to share") : tr("选择要共享的屏幕", "Choose a screen to share")} wide onClose={dismissPicker}>
+          {api.capabilities.windows && picker.kind === "screen" && <p className="hint">{picker.skydive
+            ? tr("选择后接通语音，向 Azure 共享整个屏幕和应用控件。Skydive 可按你的指令操作应用。请先隐藏敏感信息。连按两次 Esc 停止。", "Choose a display to start voice and share its entire screen and app controls with Azure. Skydive can operate apps at your request. Hide sensitive content first. Press Esc twice to stop.")
+            : tr("整个屏幕将共享给 Azure，请先隐藏敏感信息。", "The whole display will be shared with Azure. Hide sensitive content first.")}</p>}
           {picker.sources.length === 0 && <p className="hint">{api.capabilities.windows
-            ? tr("没有可共享的窗口。请打开或还原要共享的窗口，然后重试。", "No windows available. Open or restore the window you want to share and try again.")
+            ? tr("没有可共享的屏幕或窗口，请检查后重试。", "No screens or windows available. Check the source and try again.")
             : tr(`没有可共享的${picker.kind === "window" ? "窗口" : "屏幕"}。首次使用请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用，然后重启应用。`, `No ${picker.kind === "window" ? "window" : "screen"} to share. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording, then restart the app.`)}</p>}
           <div className="sources">
             {picker.sources.map((src) => (
-              <button key={src.id} className="source" onClick={() => { setPicker(null); void client.shareSource(picker.kind, src.id, src.name); }}>
+              <button key={src.id} className="source" onClick={() => void chooseSource(src)}>
                 <img src={src.thumbnail} alt="" />
                 <span className="ellipsis">{src.name}</span>
               </button>
