@@ -39,6 +39,9 @@ export class LiveClient {
   }
   private shareKind: ShareKind = "none";
   private audioEl: HTMLAudioElement;
+  /** Speakers stay silent for the whole session (E2E runs). */
+  private baseMuted = false;
+  private unmuteTimer: ReturnType<typeof setTimeout> | null = null;
   private closing = false;
   private eventSeq = 0;
   private micMeter: Meter | null = null;
@@ -73,7 +76,8 @@ export class LiveClient {
     try {
       const e2e = await this.api.e2eAudio();
       // E2E runs stay silent on the speakers (other voice apps on the machine would hear them).
-      this.audioEl.muted = Boolean(e2e);
+      this.baseMuted = Boolean(e2e);
+      this.audioEl.muted = this.baseMuted;
       this.mic = e2e ? await wavAsMicrophone(e2e) : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
       const msg = tr(`无法打开麦克风：${(e as Error).message}`, `Could not open the microphone: ${(e as Error).message}`);
@@ -328,9 +332,14 @@ export class LiveClient {
   /** Stop the assistant's current speech without touching background work. */
   interruptSpeech(): void {
     this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: tr("用户刚刚打断了你。立即停止当前的播报，不要重复刚才的话，安静等待用户继续。后台任务不受影响。", "The user just interrupted you. Stop speaking now, don't repeat what you said, and wait quietly for the user. Background tasks are not affected.") });
-    const wasMuted = this.audioEl.muted;
+    // Restore to the session's own mute state, never to the state read here: a second interrupt
+    // inside the 1.2 s window used to read muted=true and leave the speakers silent for good.
+    if (this.unmuteTimer) clearTimeout(this.unmuteTimer);
     this.audioEl.muted = true;
-    setTimeout(() => (this.audioEl.muted = wasMuted), 1200);
+    this.unmuteTimer = setTimeout(() => {
+      this.unmuteTimer = null;
+      this.audioEl.muted = this.baseMuted;
+    }, 1200);
   }
 
   /** Graceful close: session.close, wait for session.closed, then release media. */
