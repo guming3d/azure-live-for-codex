@@ -111,6 +111,7 @@ export class CodexAppServer extends EventEmitter<AppServerEvents> {
     const child = spawnFn(this.opts.codexPath, ["app-server"], {
       stdio: ["pipe", "pipe", "pipe"],
       env: this.opts.env,
+      windowsHide: true,
     }) as ChildProcessWithoutNullStreams;
     this.child = child;
     const rpc = new JsonRpcConnection(child.stdout, child.stdin);

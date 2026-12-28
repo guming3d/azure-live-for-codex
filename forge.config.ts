@@ -15,14 +15,15 @@ const config: ForgeConfig = {
     appBundleId: "dev.local.azure-live-for-codex",
     appVersion: VERSION,
     buildVersion: VERSION,
+    win32metadata: { CompanyName: "Azure Live for Codex contributors" },
     appCategoryType: "public.app-category.developer-tools",
     icon: "build/icon",
-    extraResource: ["build/trayTemplate.png", "build/trayTemplate@2x.png", "build/native/alc-input"],
+    extraResource: process.platform === "win32" ? [] : ["build/trayTemplate.png", "build/trayTemplate@2x.png", "build/native/alc-input"],
     asar: true,
     // Sign with a fixed local identity when it exists (scripts/setup-signing.sh). macOS ties privacy
     // grants (microphone, camera, Screen Recording) to the signature; ad-hoc signatures change on every
     // build and silently drop those grants. Not notarised: for this Mac only.
-    ...(process.env.ALC_SIGN_IDENTITY !== "" ? {
+    ...(process.platform === "darwin" && process.env.ALC_SIGN_IDENTITY !== "" ? {
       osxSign: {
         identity: process.env.ALC_SIGN_IDENTITY ?? "Azure Live for Codex Local Signing",
         // The self-signed identity is trusted for code signing only, so `security find-identity -v`
@@ -41,7 +42,11 @@ const config: ForgeConfig = {
   },
   // The DMG is built by scripts/make-dmg.sh: maker-dmg mounts and detaches a volume, and the detach
   // fails on this machine (the fresh volume is held busy), while `hdiutil create -srcfolder` does not.
-  makers: [new MakerZIP({}, ["darwin"])],
+  makers: [new MakerZIP({}, ["darwin", "win32"])],
+  // MakerZIP uses the npm version for the filename; distinguish Windows builds of the same npm patch.
+  hooks: {
+    readPackageJson: async (_, pkg) => process.platform === "win32" ? { ...pkg, version: VERSION } : pkg,
+  },
   plugins: [
     new VitePlugin({
       build: [

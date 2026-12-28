@@ -18,7 +18,7 @@ const pagesNav = (): { group: string; items: { id: PageId; label: string; icon: 
     items: [
       { id: "general", label: tr("通用", "General"), icon: "sliders", subtitle: tr("语言、连接、诊断和 Codex 程序", "Language, connection, diagnostics and the Codex program") },
       { id: "voice", label: tr("语音", "Voice"), icon: "waveform", subtitle: tr("实时对话用的 Azure GPT-Live 部署和音色", "The Azure GPT-Live deployment and voice for live conversation") },
-      { id: "codex", label: tr("后台", "Background"), icon: "edit", subtitle: tr("交给 Codex 或 Claude 的任务：交给谁、用哪个模型、能做什么", "Tasks handed to Codex or Claude: who gets them, which model, what it may do") },
+      { id: "codex", label: tr("后台", "Background"), icon: "edit", subtitle: api.capabilities.windows ? tr("Codex 处理后台任务时使用的模型和权限", "Models and permissions for Codex tasks") : tr("交给 Codex 或 Claude 的任务：交给谁、用哪个模型、能做什么", "Tasks handed to Codex or Claude: who gets them, which model, what it may do") },
     ],
   },
   {
@@ -30,7 +30,7 @@ const pagesNav = (): { group: string; items: { id: PageId; label: string; icon: 
   },
   {
     group: tr("数据与隐私", "Data & privacy"),
-    items: [{ id: "privacy", label: tr("数据与隐私", "Data & privacy"), icon: "monitor", subtitle: tr("哪些内容会发给 Azure，哪些留在本机", "What is sent to Azure and what stays on your Mac") }],
+    items: [{ id: "privacy", label: tr("数据与隐私", "Data & privacy"), icon: "monitor", subtitle: tr("哪些内容会发给 Azure，哪些留在本机", "What is sent to Azure and what stays on your device") }],
   },
 ];
 
@@ -113,14 +113,14 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
   }, [onClose]);
 
   const st = s.settings;
-  const PAGES = pagesNav();
+  const PAGES = pagesNav().filter((g) => api.capabilities.skydive || !g.items.some((p) => p.id === "skydive"));
   const ALL = PAGES.flatMap((g) => g.items);
   const SHORTCUTS = shortcuts();
   const pages: Record<PageId, React.ReactNode> = {
     general: (
       <>
         <Section title={tr("语言", "Language")}>
-          <Row title={tr("应用语言", "App language")} desc={tr("界面、对话里的消息和语音回答用的语言；“跟随系统”按 macOS 的首选语言。语音指令（如“停”“确认”）中英文都能听懂。", "The language of the interface, the messages in the conversation and spoken answers; \"System\" follows macOS's preferred language. Voice commands (such as \"stop\", \"confirm\") are understood in both languages.")}>
+          <Row title={tr("应用语言", "App language")} desc={api.capabilities.windows ? tr("设置界面、对话和语音回答的语言。选择“跟随系统”时，使用 Windows 首选语言。", "Sets the language for the interface, conversation and voice replies. System follows your Windows language preferences.") : tr("界面、对话里的消息和语音回答用的语言；“跟随系统”按 macOS 的首选语言。语音指令（如“停”“确认”）中英文都能听懂。", "The language of the interface, the messages in the conversation and spoken answers; \"System\" follows macOS's preferred language. Voice commands (such as \"stop\", \"confirm\") are understood in both languages.")}>
             <select className="sselect" value={st.language ?? "system"} onChange={(e) => save({ language: e.target.value as Settings["language"] })}>
               <option value="system">{tr("跟随系统", "System")}</option>
               <option value="zh">中文</option>
@@ -129,8 +129,10 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
         </Section>
         <Section title={tr("连接", "Connection")}>
-          <Row title={tr("Azure 端点", "Azure endpoint")} desc={tr("来自 ~/.codex/config.toml 的 model_provider", "The model_provider in ~/.codex/config.toml")}><span className="sval">{s.env.azureHost ?? tr("未配置", "Not configured")}</span></Row>
-          <Row title={tr("密钥", "Key")} desc={tr("从登录 shell 的环境变量读取，不保存在应用里", "Read from your login shell's environment; never stored in the app")}><span className="sval">{s.env.hasAzureKey ? tr(`已从 ${s.env.azureKeyEnv} 读取`, `Read from ${s.env.azureKeyEnv}`) : tr(`缺少 ${s.env.azureKeyEnv}`, `${s.env.azureKeyEnv} is missing`)}</span></Row>
+          <Row title={tr("Azure 端点", "Azure endpoint")} desc={tr("来自 Codex 配置文件 config.toml 中的 model_provider", "The model_provider in the Codex config.toml file")}><span className="sval">{s.env.azureHost ?? tr("未配置", "Not configured")}</span></Row>
+          <Row title={tr("密钥", "Key")} desc={s.env.azureKeyFromFile ? tr("应用不会保存密钥", "Never stored in the app") : tr("从环境变量读取，不保存在应用里", "Read from the environment; never stored in the app")}>
+            <span className="sval">{s.env.azureKeyFromFile ? tr("已从 .env 读取", "Read from .env") : s.env.hasAzureKey ? tr(`已从 ${s.env.azureKeyEnv} 读取`, `Read from ${s.env.azureKeyEnv}`) : tr(`缺少 ${s.env.azureKeyEnv}`, `${s.env.azureKeyEnv} is missing`)}</span>
+          </Row>
         </Section>
         <Section title={tr("Codex 程序", "Codex program")}>
           <Row title={tr("codex 路径", "codex path")} desc={tr("留空时自动查找", "Leave empty to find it automatically")}>
@@ -142,7 +144,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
         </Section>
         <Section title={tr("诊断", "Diagnostics")}>
-          <Row title={tr("日志", "Log")} desc={tr("~/Library/Logs/Azure Live for Codex/main.log；不含密钥，也不记录输入的文字", "~/Library/Logs/Azure Live for Codex/main.log; no keys, and typed text is never logged")} />
+          <Row title={tr("日志", "Log")} desc={api.capabilities.windows ? "%APPDATA%\\Azure Live for Codex\\logs\\main.log" : tr("~/Library/Logs/Azure Live for Codex/main.log；不含密钥，也不记录输入的文字", "~/Library/Logs/Azure Live for Codex/main.log; no keys, and typed text is never logged")} />
         </Section>
       </>
     ),
@@ -175,7 +177,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     ),
     codex: (
       <>
-        <Section title={tr("交给谁", "Who does it")}>
+        {!api.capabilities.windows && <Section title={tr("交给谁", "Who does it")}>
           <Row title={tr("后台", "Background")} desc={st.backend === "claude" ? tr("都交给 Claude（Claude Code）", "Everything goes to Claude (Claude Code)") : st.backend === "codex" ? tr("都交给 Codex", "Everything goes to Codex") : tr("自动：做 PPT、Excel、Word、报告这类文档交给 Claude，代码和项目交给 Codex；说“让 Claude / 用 Codex”时按你说的", "Auto: documents such as PowerPoint, Excel, Word and reports go to Claude, code and projects to Codex; saying \"use Claude / use Codex\" overrides it")}>
             <select className="sselect" value={st.backend ?? "auto"} onChange={(e) => save({ backend: e.target.value as Settings["backend"] })}>
               <option value="auto">{tr("自动（推荐）", "Auto (recommended)")}</option>
@@ -183,7 +185,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
               <option value="claude">{tr("总是 Claude", "Always Claude")}</option>
             </select>
           </Row>
-        </Section>
+        </Section>}
         <Section title={tr("模型", "Models")}>
           <Row title={tr("推理模型", "Reasoning model")} desc={tr("后台任务用的模型，和实时对话的模型分开选", "The model for background tasks, chosen separately from the live conversation model")}>
             <select className="sselect" value={st.codexModel} onChange={(e) => save({ codexModel: e.target.value, effort: "auto" })}>
@@ -206,7 +208,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
             </select>
           </Row>
           <Row title={tr("附上画面截图", "Attach a screenshot")} desc={tr("委派任务时附上当前共享画面的一张截图", "Attach one screenshot of what is being shared when handing off a task")}><Switch label={tr("附上画面截图", "Attach a screenshot")} checked={st.sendKeyframes} onChange={(v) => save({ sendKeyframes: v })} /></Row>
-          <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；每类操作都需要你确认", "Uses Codex's own computer-use tools; each kind of action needs your approval")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>
+          {api.capabilities.skydive && <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；每类操作都需要你确认", "Uses Codex's own computer-use tools; each kind of action needs your approval")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>}
         </Section>
       </>
     ),
@@ -297,14 +299,14 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     privacy: (
       <>
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
-          <Row title="GPT-Live" desc={tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time")} />
-          <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />
-          <Row title="Codex" desc={tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
+          <Row title="GPT-Live" desc={api.capabilities.desktopSharing ? tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time") : tr("通话时发送麦克风音频。共享期间会持续发送所选窗口或摄像头的画面，敏感信息不会自动遮挡。", "Microphone audio during calls and the selected window or camera while sharing. Sensitive content is not automatically masked.")} />
+          {api.capabilities.skydive && <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />}
+          <Row title="Codex" desc={api.capabilities.windows ? tr("后台任务的请求、Codex 读取的文件，以及启用截图时的共享画面截图。", "Task requests, files read by Codex and, if enabled, one screenshot of the shared content.") : tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
-        <Section title={tr("留在本机", "Stays on your Mac")}>
-          <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>
+        <Section title={tr("留在本机", "Stays on your device")}>
+          {api.capabilities.desktopSharing && <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>
             <Switch label={tr("涂黑密码管理器", "Black out password managers")} checked={st.maskPasswordApps ?? true} onChange={(v) => save({ maskPasswordApps: v })} />
-          </Row>
+          </Row>}
           <Row title={tr("日志", "Log")} desc={tr("不记录输入的文字，只记长度；不含密钥", "Typed text is never logged, only its length; no keys")} />
         </Section>
       </>

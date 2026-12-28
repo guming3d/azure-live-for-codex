@@ -2,6 +2,7 @@
 // voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive (shown from the setting); Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortcutSymbols } from "../shared/shortcut";
+import { folderName } from "../shared/platform";
 import { type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
@@ -121,7 +122,7 @@ export function App() {
     const off = api.onUiCommand(async (cmd) => {
       if (cmd.type === "startVoice") {
         if (!client.sessionId) await startCall();
-        if (cmd.shareDesktop && client.sessionId) {
+        if (api.capabilities.desktopSharing && cmd.shareDesktop && client.sessionId) {
           const screens = await api.listCaptureSources("screen").catch((e) => (setToast((e as Error).message), []));
           if (screens[0]) await client.shareSource("screen", screens[0].id, screens[0].name);
         }
@@ -219,7 +220,7 @@ export function App() {
           <span>{tr("项目", "Projects")}</span>
           <button className="icon-btn small" title={tr("添加项目（选择工作目录）", "Add a project (choose a working folder)")} onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
         </div>
-        {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
+        {!api.capabilities.windows && s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
           <p className="side-hint">{tr("当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click \"+\" to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}</p>
         )}
         <div className="recents">
@@ -253,11 +254,11 @@ export function App() {
         </div>
 
         <div className="side-footer">
-          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `Skydive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+          {api.capabilities.skydive && <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `Skydive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
             <Icon name="cursor" size={16} />
             <span>Skydive</span>
             <kbd>{shortcutSymbols(s.settings.skydiveShortcut)}</kbd>
-          </button>
+          </button>}
           <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>
             <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />
             <span className="ellipsis">Azure · {s.env.azureHost ? s.env.azureHost.split(".")[0] : tr("未配置", "not configured")} · Codex {s.env.codexVersion ?? ""}</span>
@@ -269,7 +270,7 @@ export function App() {
         <header className="topbar">
           {!sidebar && <button className="icon-btn" title={tr("展开侧栏", "Show sidebar")} onClick={() => setSidebar(true)}><Icon name="sidebar" /></button>}
           <div className="title ellipsis">{title}</div>
-          {s.settings.workspace && <span className="chip" title={s.settings.workspace}><Icon name="folder" size={13} />{s.settings.workspace.split("/").filter(Boolean).pop()}</span>}
+          {s.settings.workspace && <span className="chip" title={s.settings.workspace}><Icon name="folder" size={13} />{folderName(s.settings.workspace, api.capabilities.windows)}</span>}
           <div className="spacer" />
           <span className="chip azure" title={tr("实时模型（Azure GPT-Live）", "Live model (Azure GPT-Live)")}>Azure · {s.settings.liveModel}</span>
           {inCall && <span className="usage">{!live.withVideo ? tr("纯语音 · ", "voice only · ") : ""}{fmtDuration(live.usageSeconds)} · {tr("约", "≈")} ${((live.usageSeconds / 60) * (live.withVideo ? 0.07 : 0.05)).toFixed(2)}</span>}
@@ -326,8 +327,12 @@ export function App() {
               {menu === "plus" && (
                 <div className="menu up">
                   <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>
-                  <button onClick={() => { setMenu(null); void client.shareSource("window", "system", tr("所选窗口", "Selected window")); }}><Icon name="window" />{tr("共享窗口", "Share window")}</button>
-                  <button onClick={() => void openPicker("screen")}><Icon name="monitor" />{tr("共享桌面", "Share desktop")}</button>
+                  <button onClick={() => {
+                    if (!api.capabilities.systemPicker) return void openPicker("window");
+                    setMenu(null);
+                    void client.shareSource("window", "system", tr("所选窗口", "Selected window"));
+                  }}><Icon name="window" />{tr("共享窗口", "Share window")}</button>
+                  {api.capabilities.desktopSharing && <button onClick={() => void openPicker("screen")}><Icon name="monitor" />{tr("共享桌面", "Share desktop")}</button>}
                   <button disabled={share.kind === "none"} onClick={() => { setMenu(null); void client.stopShare(); }}><Icon name="stop" />{tr("停止共享", "Stop sharing")}</button>
                 </div>
               )}
@@ -397,7 +402,9 @@ export function App() {
 
       {picker && (
         <Modal title={picker.kind === "window" ? tr("选择要共享的窗口", "Choose a window to share") : tr("选择要共享的屏幕", "Choose a screen to share")} wide onClose={() => setPicker(null)}>
-          {picker.sources.length === 0 && <p className="hint">{tr(`没有可共享的${picker.kind === "window" ? "窗口" : "屏幕"}。首次使用请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用，然后重启应用。`, `No ${picker.kind === "window" ? "window" : "screen"} to share. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording, then restart the app.`)}</p>}
+          {picker.sources.length === 0 && <p className="hint">{api.capabilities.windows
+            ? tr("没有可共享的窗口。请打开或还原要共享的窗口，然后重试。", "No windows available. Open or restore the window you want to share and try again.")
+            : tr(`没有可共享的${picker.kind === "window" ? "窗口" : "屏幕"}。首次使用请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用，然后重启应用。`, `No ${picker.kind === "window" ? "window" : "screen"} to share. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording, then restart the app.`)}</p>}
           <div className="sources">
             {picker.sources.map((src) => (
               <button key={src.id} className="source" onClick={() => { setPicker(null); void client.shareSource(picker.kind, src.id, src.name); }}>
@@ -475,7 +482,7 @@ function projects(threads: ThreadSummary[], current: string | null): { cwd: stri
     if (!map.has(t.cwd)) map.set(t.cwd, []);
     map.get(t.cwd)!.push(t);
   }
-  return [...map.entries()].map(([cwd, list]) => ({ cwd, name: cwd.split("/").filter(Boolean).pop() ?? cwd, threads: list }));
+  return [...map.entries()].map(([cwd, list]) => ({ cwd, name: folderName(cwd, api.capabilities.windows), threads: list }));
 }
 
 function fmtDuration(sec: number): string {

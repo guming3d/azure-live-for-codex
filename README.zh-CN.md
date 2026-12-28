@@ -6,6 +6,8 @@
 
 [English](README.md) | **中文**
 
+**[Windows 11 x64 预览版](#windows-11-x64)**：支持语音、文字、摄像头和单窗口共享，也可以把项目任务交给本机的 Codex。下文的 Skydive 操作示例和桌面自动化测试结果仅适用于 macOS。
+
 **对着 Mac 说一句话，它就替你在应用里做完。**
 
 一个 macOS 桌面应用，用**你自己的 Azure 部署**：GPT-Live 负责实时听、看、说；Skydive 在 Excel、日历、邮件、访达、代码编辑器里直接动手；读代码、跑命令这类重活交给**本机的 Codex**。撤不回的操作每一步都先问你，密码从不代填。
@@ -117,6 +119,16 @@ Skydive 的核心是一个**规划循环**（`src/main/planner`）：
 逐轮记录和每题原因见 [测试记录](docs/TEST-RESULTS.md)。
 
 ## 安装
+
+### Windows 11 x64
+
+1. 安装 Node.js 24 和原生 [Codex CLI](https://developers.openai.com/codex/windows/)。把 `codex.exe` 所在目录加入 `PATH`，或在应用设置中填写完整路径。在 `%USERPROFILE%\.codex\config.toml`（或 `CODEX_HOME` 下的 `config.toml`）中配置 Azure provider，确保同一资源上有可用的 GPT-Live 部署。按 `env_key` 指定的名称设置 Windows 用户环境变量。如果未设置 `AZURE_OPENAI_API_KEY`，应用也会读取解压后与 `.exe` 同目录的 `.env` 文件；本地构建可直接使用仓库根目录的 `.env`。请勿分享此文件。
+2. 在仓库根目录用 PowerShell 或 Git Bash 依次运行 `npm ci` 和 `npm run make:win`。完整解压 `out\make\zip\win32\x64` 下的 ZIP，再打开 `Azure Live for Codex.exe`。预览版尚未签名。
+3. 选择项目后，直接输入任务，或开始语音通话，点 **+ → 共享窗口** 或 **摄像头**。Windows 版不会自动遮挡敏感信息，请先确认共享内容。暂不支持共享整个桌面或操作桌面应用。无需安装 Swift、WSL，也无需部署规划模型。
+
+运行 `npm run test:win` 可在本机验证 ZIP，不调用 Azure。运行 `npm run test:win -- --with-codex` 还会检查本机 Codex 能否启动。
+
+### macOS
 
 1. **准备**：macOS 14 或更新；装好 Codex CLI 并配置 Azure provider；登录 shell 里 export 它的密钥变量（如 `AZURE_OPENAI_API_KEY`）。在同一个 Azure 资源上部署 `gpt-live-1.2` 和规划模型（默认 `gpt-6.1-terra`）。
 2. **构建**：

@@ -3,6 +3,8 @@
 Legend: **M** unit-tested with mocks · **A** verified against real Azure · **C** verified with real
 Codex · **H** still needs the owner's hands-on / listening check. Details: [`VERIFICATION.md`](VERIFICATION.md).
 
+**Windows 11 x64 preview (0.2.7.4)** — **M**: native CLI lookup, Windows paths, `.env` fallback for `AZURE_OPENAI_API_KEY` and window-only selection. **C**: extracted ZIP started native Codex 0.172.0 with an isolated profile (no model turn). `npm run test:win` passed locally with an external `.env` fixture (key absent from renderer state), English and Chinese UI, synthetic mic/camera, a real test window, rejected desktop/replayed selections and Skydive disabled. **A**: Azure created three `gpt-live-1.2` voice preview sessions (HTTP 201). **H**: audible playback, live voice/video calls, physical devices and end-to-end project tasks on Windows. Full desktop sharing, password masking and desktop automation remain macOS-only. The table below describes the macOS implementation.
+
 | Req | Feature | Version | State |
 |---|---|---|---|
 | R1 | Finder launch, environment discovery, clean quit (own child only) | 0.2.0.0 | M, A, C |

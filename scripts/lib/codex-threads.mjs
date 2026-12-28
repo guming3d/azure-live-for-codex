@@ -28,6 +28,7 @@ export function isTestThread(t) {
 export class CodexRpc {
   constructor(bin = process.env.CODEX_BIN || "codex") {
     this.child = spawn(bin, ["app-server"], { stdio: ["pipe", "pipe", "ignore"] });
+    this.closed = new Promise((resolve) => this.child.once("close", resolve));
     this.seq = 0;
     this.waiting = new Map();
     readline.createInterface({ input: this.child.stdout }).on("line", (l) => {
@@ -49,7 +50,11 @@ export class CodexRpc {
     this.child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "initialized" }) + "\n");
     return this;
   }
-  close() { try { this.child.kill(); } catch { /* gone */ } }
+  close() {
+    this.child.kill();
+    // Windows keeps the temporary CODEX_HOME locked until the cleanup server actually exits.
+    return this.closed;
+  }
 }
 
 /** Every thread, archived ones included: [{ id, name, cwd, archived }]. */
@@ -69,7 +74,7 @@ export async function listThreads(rpc) {
 
 export async function snapshotThreads() {
   const rpc = await new CodexRpc().init();
-  try { return new Set((await listThreads(rpc)).map((t) => t.id)); } finally { rpc.close(); }
+  try { return new Set((await listThreads(rpc)).map((t) => t.id)); } finally { await rpc.close(); }
 }
 
 /** Delete threads created since `before` that the test made; returns their names. */
@@ -84,7 +89,7 @@ export async function deleteTestThreads(before) {
     }
     return gone;
   } finally {
-    rpc.close();
+    await rpc.close();
   }
 }
 

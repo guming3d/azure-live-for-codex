@@ -11,7 +11,10 @@ import { CodexAppServer } from "./codex/appServer";
 import type { ServerRequest } from "./codex/jsonRpc";
 import { DelegationBridge } from "./bridge/delegationBridge";
 import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
-import { codexVersion, findCli, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
+import { codexVersion, findCli, findCodex, liveSessionsUrl, readCodexConfig, runtimeEnvironment, type CodexConfigInfo } from "./environment";
+import { capabilitiesFor } from "../shared/platform";
+import { windowsFileKey, windowsSettings, windowsSetupProblems } from "./windows";
+import { WindowPicker } from "./windowPicker";
 import { buildPreviewConfig, buildSessionConfig, createLiveSession } from "./live/liveSession";
 import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
@@ -34,6 +37,10 @@ import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { getLang, resolveLang, setLang, tr } from "../shared/i18n";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
+
+const capabilities = capabilitiesFor(process.platform);
+const windowPicker = capabilities.systemPicker ? null : new WindowPicker();
+const supportedSettings = (settings: Settings) => capabilities.windows ? windowsSettings(settings) : settings;
 
 const DEFAULT_SETTINGS: Settings = {
   language: "system",
@@ -82,7 +89,7 @@ const keyframeDir = path.join(os.tmpdir(), "azure-live-for-codex", "keyframes");
 
 const state: AppState = {
   env: { codexPath: null, codexVersion: null, azureHost: null, azureKeyEnv: "AZURE_OPENAI_API_KEY", hasAzureKey: false, codexProvider: null, problems: [] },
-  settings: { ...DEFAULT_SETTINGS },
+  settings: supportedSettings({ ...DEFAULT_SETTINGS }),
   lang: "zh",
   codex: { status: "stopped", error: null, models: [], threadId: null, threadCwd: null },
   live: { status: "idle", sessionId: null, model: null, withVideo: false, error: null, usageSeconds: 0 },
@@ -165,6 +172,7 @@ let taskBackend: "codex" | "claude" = "codex";
 let claude: ClaudeBackend | null = null;
 
 function claudeBin(): string | null {
+  if (capabilities.windows) return null;
   return findCli("claude", "", childEnv.PATH);
 }
 
@@ -1284,6 +1292,7 @@ setInterval(() => {
 let shortcutRegistered: string | null = null;
 /** (Re)register the Skydive shortcut from settings; falls back to Control+Space if the new one is taken. */
 function registerSkydiveShortcut(): void {
+  if (!capabilities.skydive) return;
   if (shortcutRegistered) globalShortcut.unregister(shortcutRegistered);
   const want = state.settings.skydiveShortcut || "Control+Space";
   const ok = globalShortcut.register(want, () => void (skydive.state.active ? stopSkydive(`shortcut ${want}`) : startSkydive()));
@@ -1519,10 +1528,11 @@ function onServerRequest(req: ServerRequest): void {
     const meta = p._meta ?? {};
     if (mode === "form" || mode === "openai/form" || mode === "openaiForm") {
       const connector = String(meta.connector_name ?? meta.connector_id ?? p.serverName ?? "MCP");
-      const isComputerUse = /computer/i.test(String(meta.connector_id ?? meta.connector_name ?? ""));
+      const isComputerUse = /computer/i.test(String(meta.connector_id ?? meta.connector_name ?? "")) ||
+        (capabilities.windows && /computer/i.test(`${meta.connector_name ?? ""} ${p.serverName ?? ""}`));
       if (isComputerUse && !state.settings.allowComputerUse) {
         codex?.respond(req.id, { action: "decline" });
-        bridge.noteStep(tr("Codex 想操作电脑上的应用，但设置里没有允许 computer use，已拒绝。", "Codex wanted to operate an app on this Mac, but computer use is not allowed in Settings; declined."));
+        bridge.noteStep(tr("Codex 想操作电脑上的应用，但未启用电脑操作，已拒绝。", "Codex requested desktop control, but computer use is disabled; declined."));
         return;
       }
       const groupKey = `mcp:${meta.connector_id ?? p.serverName ?? "?"}`;
@@ -1685,11 +1695,13 @@ async function startCodex(): Promise<void> {
 
 async function discoverEnvironment(): Promise<void> {
   const problems: string[] = [];
-  const login = await readLoginShellEnv();
-  childEnv = mergeEnv(process.env, login);
+  childEnv = await runtimeEnvironment();
   codexCfg = readCodexConfig(childEnv);
   const keyEnv = codexCfg?.envKey ?? "AZURE_OPENAI_API_KEY";
-  apiKey = childEnv[keyEnv] || null;
+  const fileKey = capabilities.windows
+    ? windowsFileKey(app.isPackaged ? path.dirname(process.execPath) : app.getAppPath(), keyEnv, childEnv)
+    : null;
+  apiKey = childEnv[keyEnv] || fileKey;
   const codexPath = findCodex(state.settings.codexPath, childEnv.PATH);
   state.env = {
     codexPath,
@@ -1699,13 +1711,19 @@ async function discoverEnvironment(): Promise<void> {
     demo: app.commandLine.hasSwitch("alc-demo"),
     azureKeyEnv: keyEnv,
     hasAzureKey: Boolean(apiKey),
+    azureKeyFromFile: Boolean(fileKey),
     codexProvider: codexCfg?.provider ?? null,
     problems,
   };
-  if (!codexPath) problems.push(tr("没有找到 codex 命令。请安装 Codex CLI（例如 brew install --cask codex），或在设置里填写 codex 的完整路径。", "The codex command was not found. Install the Codex CLI (e.g. brew install --cask codex), or enter the full path of codex in Settings."));
-  if (!codexCfg) problems.push(tr("没有找到 ~/.codex/config.toml。请先在终端运行一次 codex 并配置 Azure provider。", "~/.codex/config.toml was not found. Run codex once in a terminal and configure an Azure provider."));
-  else if (!codexCfg.baseUrl) problems.push(tr(`Codex 配置里的 provider “${codexCfg.provider ?? "（未设置）"}” 没有 base_url，无法确定 Azure endpoint。`, `The provider "${codexCfg.provider ?? "(not set)"}" in the Codex configuration has no base_url, so the Azure endpoint is unknown.`));
-  if (!apiKey) problems.push(tr(`没有读到环境变量 ${keyEnv}。请在 ~/.zshrc 或 ~/.zprofile 里 export 它，然后重启本应用。`, `The environment variable ${keyEnv} was not found. Export it in ~/.zshrc or ~/.zprofile, then restart this app.`));
+  if (capabilities.windows) {
+    if (fileKey && codexCfg?.envKey) childEnv = { ...childEnv, [keyEnv]: fileKey };
+    problems.push(...windowsSetupProblems(Boolean(codexPath), Boolean(codexCfg), apiKey ? null : keyEnv));
+  } else {
+    if (!codexPath) problems.push(tr("没有找到 codex 命令。请安装 Codex CLI（例如 brew install --cask codex），或在设置里填写 codex 的完整路径。", "The codex command was not found. Install the Codex CLI (e.g. brew install --cask codex), or enter the full path of codex in Settings."));
+    if (!codexCfg) problems.push(tr("没有找到 ~/.codex/config.toml。请先在终端运行一次 codex 并配置 Azure provider。", "~/.codex/config.toml was not found. Run codex once in a terminal and configure an Azure provider."));
+    if (!apiKey) problems.push(tr(`没有读到环境变量 ${keyEnv}。请在 ~/.zshrc 或 ~/.zprofile 里 export 它，然后重启本应用。`, `The environment variable ${keyEnv} was not found. Export it in ~/.zshrc or ~/.zprofile, then restart this app.`));
+  }
+  if (codexCfg && !codexCfg.baseUrl) problems.push(tr(`Codex 配置里的 provider “${codexCfg.provider ?? "（未设置）"}” 没有 base_url，无法确定 Azure endpoint。`, `The provider "${codexCfg.provider ?? "(not set)"}" in the Codex configuration has no base_url, so the Azure endpoint is unknown.`));
   pushState();
 }
 
@@ -1724,8 +1742,7 @@ function createWindow(): void {
     minWidth: min.width,
     minHeight: min.height,
     title: "Azure Live for Codex",
-    titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 18, y: 18 },
+    ...(capabilities.windows ? { autoHideMenuBar: true } : { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 18 } }),
     backgroundColor: nativeThemeBackground(),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -1780,6 +1797,14 @@ function installMediaHandlers(): void {
  * (desktopCapturer only lists on-screen windows).
  */
 function registerDisplayMediaHandler(useSystemPicker: boolean): void {
+  if (windowPicker) {
+    session.defaultSession.setDisplayMediaRequestHandler(async (request, cb) => {
+      if (request.frame !== win?.webContents.mainFrame) return cb(null);
+      const src = await windowPicker.take(() => desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } })).catch(() => undefined);
+      cb(src ? { video: src } : null);
+    });
+    return;
+  }
   session.defaultSession.setDisplayMediaRequestHandler(
     async (_req, cb) => {
       try {
@@ -1813,7 +1838,7 @@ function registerIpc(): void {
     // Notes come from the page: keep only well-formed ones, within the limits.
     if ("skydiveAppNotes" in patch) next.skydiveAppNotes = parseNotes(formatNotes(typeof patch.skydiveAppNotes === "object" && patch.skydiveAppNotes ? Object.fromEntries(Object.entries(patch.skydiveAppNotes).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [String(k), (v as unknown[]).map(String)])) : {}));
     if (next.language !== "system" && next.language !== "zh" && next.language !== "en") next.language = prev.language;
-    state.settings = next;
+    state.settings = supportedSettings(next);
     saveSettings();
     if (next.language !== prev.language) applyLanguage();
     if (next.sandbox !== prev.sandbox || next.workspace !== prev.workspace) state.codex.threadId = null; // chosen at thread start
@@ -1907,22 +1932,23 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.listCaptureSources, async (e, kind: "window" | "screen"): Promise<CaptureSource[]> => {
-    if (!fromWin(e)) return [];
+    if (!fromWin(e) || (kind !== "window" && !(kind === "screen" && capabilities.desktopSharing))) return [];
     // Do not pre-check: macOS reports "denied" for Screen Recording even before it has asked, and
     // only a real capture request makes it prompt (and list this app in System Settings).
     const sources = await desktopCapturer.getSources({ types: [kind], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
-    if (systemPreferences.getMediaAccessStatus("screen") !== "granted") {
+    if (!capabilities.windows && systemPreferences.getMediaAccessStatus("screen") !== "granted") {
       void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
       throw new Error(tr("需要“屏幕与系统录音”权限：已为你打开系统设置，请打开 Azure Live for Codex 的开关，然后重启本应用。", "Screen & System Audio Recording permission is needed: System Settings is open; turn on Azure Live for Codex, then restart this app."));
     }
     const own = win?.getMediaSourceId();
-    return sources
-      .filter((s) => s.id !== own && !(kind === "window" && /^Azure Live for Codex$/.test(s.name)))
+    const available = sources.filter((s) => s.id !== own && !(kind === "window" && /^Azure Live for Codex$/.test(s.name)));
+    return (windowPicker ? windowPicker.offer(available) : available)
       .map((s) => ({ id: s.id, name: s.name || (kind === "screen" ? tr("整个桌面", "Whole desktop") : tr("未命名窗口", "Untitled window")), kind, thumbnail: s.thumbnail.toDataURL() }));
   });
 
   ipcMain.handle(IPC.selectCaptureSource, (e, id: string) => {
     if (!fromWin(e)) return;
+    if (windowPicker) return windowPicker.select(id);
     if (id === "system") {
       pendingSourceId = null;
       registerDisplayMediaHandler(true);
@@ -1998,7 +2024,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.checkRealtime, async (e, model: string) => {
-    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    if (!fromWin(e) || !capabilities.skydive) return { ok: false, error: "forbidden" };
     if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: tr("缺少 Azure endpoint 或密钥", "The Azure endpoint or key is missing") };
     const name = String(model ?? "").trim();
     if (!name) return { ok: false, error: tr("请先填写部署名", "Enter a deployment name first") };
@@ -2020,6 +2046,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.skydive, async (e, cmd: string, source?: string) => {
+    if (!capabilities.skydive) return;
     if (e.sender !== win?.webContents && e.sender !== capsule?.webContents) return;
     if (cmd === "start") await startSkydive();
     else if (cmd === "stop") await stopSkydive(String(source ?? "ipc").slice(0, 40));
@@ -2047,16 +2074,16 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
-    state.settings = loadSettings();
+    state.settings = supportedSettings(loadSettings());
     applyLanguage();
     registerIpc();
     installMediaHandlers();
     createWindow();
     // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
     registerSkydiveShortcut();
-    startMaskWatch();
+    if (capabilities.desktopSharing) startMaskWatch();
     for (const ev of ["display-metrics-changed", "display-removed", "display-added"] as const) screen.on(ev as any, () => setTimeout(() => keepOnScreen(win), 300));
-    createTray();
+    if (capabilities.skydive) createTray();
     await discoverEnvironment();
     await startCodex();
   });

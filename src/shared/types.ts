@@ -1,4 +1,5 @@
 import type { Lang, LangSetting } from "./i18n";
+import type { capabilitiesFor } from "./platform";
 // Types shared by the main process, preload and renderer.
 // The renderer never sees credentials: nothing in here carries the Azure key.
 
@@ -142,6 +143,7 @@ export interface EnvironmentInfo {
   demo?: boolean;
   azureKeyEnv: string;
   hasAzureKey: boolean;
+  azureKeyFromFile?: boolean;
   codexProvider: string | null;
   problems: string[];
 }
@@ -285,6 +287,7 @@ export interface CreateSessionResult {
 
 /** The narrow API the preload script exposes on `window.azureLive`. */
 export interface RendererApi {
+  readonly capabilities: ReturnType<typeof capabilitiesFor>;
   getState(): Promise<AppState>;
   saveSettings(patch: Partial<Settings>): Promise<AppState>;
   pickWorkspace(): Promise<string | null>;

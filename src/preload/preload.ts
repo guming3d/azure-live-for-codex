@@ -1,6 +1,7 @@
 // Sandboxed preload: exposes a fixed, typed API. No credentials and no Node APIs reach the page.
 import { contextBridge, ipcRenderer } from "electron";
 import { IPC, type RendererApi } from "../shared/types";
+import { capabilitiesFor } from "../shared/platform";
 
 function on<T extends unknown[]>(channel: string, cb: (...args: T) => void): () => void {
   const listener = (_e: Electron.IpcRendererEvent, ...args: unknown[]) => cb(...(args as T));
@@ -9,6 +10,7 @@ function on<T extends unknown[]>(channel: string, cb: (...args: T) => void): () 
 }
 
 const api: RendererApi = {
+  capabilities: capabilitiesFor(process.platform),
   getState: () => ipcRenderer.invoke(IPC.getState),
   saveSettings: (patch) => ipcRenderer.invoke(IPC.saveSettings, patch),
   pickWorkspace: () => ipcRenderer.invoke(IPC.pickWorkspace),

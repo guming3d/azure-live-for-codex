@@ -5,8 +5,15 @@ import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
+import { findWindowsCli } from "./windows";
 
 const ENV_MARKER = "__AZURE_LIVE_ENV_START__";
+
+export async function runtimeEnvironment(): Promise<NodeJS.ProcessEnv> {
+  // Keep Windows' case-insensitive process.env (Path/PATH and provider key names).
+  if (process.platform === "win32") return process.env;
+  return mergeEnv(process.env, await readLoginShellEnv());
+}
 
 /** Parse the output of `printf MARKER; env -0`. Pure, exported for tests. */
 export function parseEnvDump(out: string): Record<string, string> {
@@ -62,6 +69,7 @@ export function findCodex(override: string, envPath: string | undefined): string
 
 /** A command-line tool on the login PATH (codex, claude), skipping terminal shims (cmux puts one first on PATH). */
 export function findCli(name: string, override: string, envPath: string | undefined): string | null {
+  if (process.platform === "win32") return findWindowsCli(name, override, envPath);
   if (override) return existsSync(override) ? override : null;
   const dirs = (envPath ?? "").split(":").filter((d) => d && !/cmux|shims?$/i.test(d));
   for (const d of [...dirs, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local/bin")]) {
@@ -73,7 +81,7 @@ export function findCli(name: string, override: string, envPath: string | undefi
 
 export function codexVersion(codexPath: string, env: NodeJS.ProcessEnv): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile(codexPath, ["--version"], { env, timeout: 10_000 }, (err, stdout) => {
+    execFile(codexPath, ["--version"], { env, timeout: 10_000, windowsHide: true }, (err, stdout) => {
       if (err) return resolve(null);
       resolve(stdout.trim().replace(/^codex-cli\s+/, "") || null);
     });
