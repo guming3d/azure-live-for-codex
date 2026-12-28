@@ -49,11 +49,14 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
 - Tests leave the machine as they found it: apps / windows they opened are closed (`scripts/lib/desktop.mjs`),
   and the Codex threads they created are **deleted**, not archived (`scripts/lib/codex-threads.mjs`,
   one `await deleteTestThreadsOnExit()` at the top of every app test).
-- README `## 实测` shows only the **current version** (`VERSION`): each scored case counted by its latest result from
+- README is bilingual: `README.md` (English, the default GitHub shows) and `README.zh-CN.md` (Chinese), with a
+  language switch on the second line under the badges. Any README change is made in **both** files in the same commit,
+  same sections in the same order; the rules below apply to both.
+- README `## Test results` / `## 实测` shows only the **current version** (`VERSION`): each scored case counted by its latest result from
   `~/E2E/results/*/results.json` (full runs, reruns and partial rounds alike; `harness_error` records skipped; the 3
   set-apart cases and calendar-009 not scored), all attributed to the current version. No version-by-version table,
   no older rounds — history stays in `docs/TEST-RESULTS.md`. Every new round or rerun re-aggregates and replaces the
-  section in the same commit, together with the "Standing" section at the end of `docs/TEST-RESULTS.md`.
+  section (in both READMEs) in the same commit, together with the "Standing" section at the end of `docs/TEST-RESULTS.md`.
 - Do not claim something works without running it. Spike logs live in `.scratch/` (git-ignored);
   write the conclusions into `docs/`.
 
