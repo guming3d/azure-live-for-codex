@@ -108,6 +108,16 @@ describe("DelegationBridge", () => {
     expect(h.turns[0]!.text).not.toContain("> 你好");
   });
 
+  it("a session hung up while connecting (superseded) leaves no lines; a normal end does", () => {
+    const h = harness();
+    h.bridge.sessionStarted("s1");
+    h.bridge.sessionEnded("s1", "superseded");
+    expect(h.bridge.transcriptEntries).toHaveLength(0);
+    h.bridge.sessionStarted("s2");
+    h.bridge.sessionEnded("s2", "user");
+    expect(h.bridge.transcriptEntries).toHaveLength(2);
+  });
+
   it("does not create a task for a delegation with no new user text while a task runs", async () => {
     const h = harness();
     h.ev("s1", started("s1"));

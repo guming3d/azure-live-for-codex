@@ -37,6 +37,8 @@ export function App() {
   const [sidebar, setSidebar] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const previewRef = useRef<HTMLVideoElement>(null);
+  /** The end button takes the start button's place: a double click on start used to hang up at once (2026-12-28). */
+  const startClickAt = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const orbRef = useRef<HTMLDivElement>(null);
   const lastEsc = useRef(0);
@@ -166,6 +168,7 @@ export function App() {
   const title = (currentThread?.name ?? (s.codex.threadId ? tr("Codex 线程", "Codex thread") : tr("新线程", "New thread"))).replace(/^Azure Live(：|: )/, "");
 
   async function startCall(modelName = s!.settings.liveModel, withVideo = true) {
+    startClickAt.current = Date.now();
     setToast(null);
     setBusy(true);
     const r = await client.start(modelName, withVideo);
@@ -365,7 +368,7 @@ export function App() {
             {typed.trim() ? (
               <button className="round send" title={tr("发送", "Send")} onClick={submit}><Icon name="arrow-up" /></button>
             ) : inCall ? (
-              <button className="round end" title={tr("结束语音", "End voice")} onClick={() => void client.close("user")}><Icon name="x" /></button>
+              <button className="round end" title={tr("结束语音", "End voice")} onClick={() => { if (Date.now() - startClickAt.current >= 800) void client.close("user"); }}><Icon name="x" /></button>
             ) : (
               <button className="round voice" title={tr("开始语音", "Start voice")} disabled={busy} onClick={() => void startCall()}><Icon name="waveform" /></button>
             )}

@@ -103,6 +103,8 @@ export class DelegationBridge {
   /** Raw user transcript deltas; `consumed` marks how many have been turned into requests. */
   private userDeltas: string[] = [];
   private consumed = 0;
+  /** The "Live session connected" line of the current session. */
+  private connectedEntry = 0;
   /** userDeltas[answeredFrom, answeredUpTo) is the last user turn GPT-Live answered by speaking. Words GPT-Live already
    *  answered are not part of a later request: the whole small talk of a call ("Can you hear me … I cannot hear you …
    *  What's progress") once went to Codex as one request, and Codex answered the small talk (2026-12-28). */
@@ -144,6 +146,7 @@ export class DelegationBridge {
     this.answeredUpTo = 0;
     this.seenDelegations.clear();
     this.addSystem(tr("Live 会话已连接", "Live session connected"));
+    this.connectedEntry = this.entrySeq;
     if (this.share.kind !== "none") this.sendShareContext();
     // A task that outlived the previous session keeps running; tell the new session about it quietly.
     if (this.task && this.isActive(this.task)) {
@@ -155,6 +158,14 @@ export class DelegationBridge {
   sessionEnded(sessionId: string, reason: string): void {
     if (sessionId !== this.sessionId) return;
     this.sessionId = null;
+    if (reason === "superseded") {
+      // Hung up while it was still connecting: nobody was in this call, so it leaves no lines (a double click on the
+      // start button once left seven "connected / ended (superseded)" pairs, 2026-12-28).
+      const i = this.transcript.findIndex((e) => e.id === this.connectedEntry);
+      if (i >= 0) this.transcript.splice(i, 1);
+      this.deps.onChange();
+      return;
+    }
     this.addSystem(sessionEndText(reason));
     this.deps.onChange();
   }
