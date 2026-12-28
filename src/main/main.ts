@@ -1837,11 +1837,14 @@ function registerIpc(): void {
     return r.filePaths[0];
   });
 
+  /** Bumped by a hang-up: a session whose creation started before it is not shown as connected. */
+  let liveGen = 0;
   ipcMain.handle(IPC.createSession, async (e, req: { sdp: string; model: string; withVideo: boolean }) => {
     if (!fromWin(e)) return { ok: false, error: "forbidden" };
     if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || tr("缺少 Azure endpoint 或密钥", "The Azure endpoint or key is missing") };
     state.live = { ...state.live, status: "connecting", error: null, model: req.model, withVideo: req.withVideo };
     pushState();
+    const gen = ++liveGen;
     const r = await createLiveSession({
       url: liveSessionsUrl(codexCfg.baseUrl),
       apiKey,
@@ -1850,6 +1853,8 @@ function registerIpc(): void {
       withVideo: req.withVideo,
     });
     log("live.create", { ok: r.ok, status: r.status, sessionId: r.sessionId, model: req.model, video: req.withVideo, error: r.error });
+    // Hung up while it was being created: the window ends it (superseded); it is never shown as connected.
+    if (gen !== liveGen) return r;
     if (r.ok && r.sessionId) {
       state.live = { ...state.live, status: "connected", sessionId: r.sessionId, usageSeconds: 0 };
       bridge.sessionStarted(r.sessionId);
@@ -1887,10 +1892,12 @@ function registerIpc(): void {
     if (!fromWin(e)) return;
     // A hang-up with nothing left in the window ends whatever call the app still shows: its media was already gone,
     // and the end button did nothing (2026-12-28).
-    const sessionId = reason === "user" && state.live.status !== "idle" && state.live.sessionId ? state.live.sessionId : ended;
+    const hangUp = reason === "user" && state.live.status !== "idle";
+    const sessionId = hangUp && state.live.sessionId ? state.live.sessionId : ended;
     log("live.ended", { sessionId, reason });
     bridge.sessionEnded(sessionId, reason);
-    if (sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
+    if (hangUp) liveGen++; // a session still being created is not shown when it arrives
+    if (hangUp || sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
     pushState();
   });
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7.3 (2026-12-28)
+
+### Fixed
+- Hanging up while a call was still connecting did nothing until Azure had created the session (eight clicks on the
+  end button in 1.4 s): the app now ends the call at once, and a session that arrives afterwards is never shown.
+
 ## 0.2.7.2 (2026-12-28)
 
 ### Fixed

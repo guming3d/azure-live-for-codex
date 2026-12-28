@@ -457,7 +457,10 @@ export class LiveClient {
       this.shareKind = "none";
       this.ev.onShare("none", null, null);
     }
+    // Hung up before the session existed: the app still shows "connecting" and must hear about it too (the end button
+    // did nothing until the session was created, 2026-12-28).
     if (sid) this.api.liveEnded(sid, reason);
+    else if (reason === "user") this.api.liveEnded("", reason);
     if (!silentStatus) this.ev.onStatus("closed", reason);
   }
 }
