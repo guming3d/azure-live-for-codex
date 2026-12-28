@@ -3,12 +3,18 @@ import { VitePlugin } from "@electron-forge/plugin-vite";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 import { MakerZIP } from "@electron-forge/maker-zip";
+import { readFileSync } from "node:fs";
+
+/** The one version number (four parts, = the newest CHANGELOG heading); package.json carries its first three. */
+const VERSION = readFileSync("VERSION", "utf8").trim();
 
 const config: ForgeConfig = {
   packagerConfig: {
     name: "Azure Live for Codex",
     executableName: "Azure Live for Codex",
     appBundleId: "dev.local.azure-live-for-codex",
+    appVersion: VERSION,
+    buildVersion: VERSION,
     appCategoryType: "public.app-category.developer-tools",
     icon: "build/icon",
     extraResource: ["build/trayTemplate.png", "build/trayTemplate@2x.png", "build/native/alc-input"],

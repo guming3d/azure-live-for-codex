@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="out/Azure Live for Codex-darwin-arm64/Azure Live for Codex.app"
-VERSION=$(node -p "require('./package.json').version")
+VERSION=$(tr -d '[:space:]' < VERSION)
 [ -d "$APP" ] || { echo "missing $APP — run npm run package first" >&2; exit 1; }
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT

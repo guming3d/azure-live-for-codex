@@ -16,6 +16,12 @@ jobs:
           top=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | awk '{print $2}')
           echo "VERSION file = $file, CHANGELOG newest = $top"
           [ -n "$top" ] && [ "$file" = "$top" ] || { echo "::error::VERSION ($file) != newest CHANGELOG entry ($top)"; exit 1; }
+      - name: package.json carries the first three parts of VERSION
+        run: |
+          file=$(tr -d '[:space:]' < VERSION)
+          pkg=$(node -p "require('./package.json').version")
+          echo "VERSION = $file, package.json = $pkg"
+          [ "$pkg" = "${file%.*}" ] || { echo "::error::package.json version ($pkg) != first three parts of VERSION ($file)"; exit 1; }
 
   # Linux only (macOS runners queue for a long time on this plan). Packaging and the end-to-end
   # suites need the owner's Mac (real Azure, real Codex, the desktop) and run there.

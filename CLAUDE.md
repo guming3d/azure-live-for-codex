@@ -43,7 +43,9 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
 
 - Every commit passes `npm run typecheck` and `npm test` (CI runs them on Linux). Packaging
   (`npm run make`) and the e2e suites in `scripts/` run on the owner's Mac before merging a feature.
-- `VERSION` (four parts, `0.x.y.z`) must equal the newest `CHANGELOG.md` heading — CI checks it.
+- `VERSION` (four parts, `0.x.y.z`) is the one version number: it must equal the newest `CHANGELOG.md` heading, and
+  `package.json` / `package-lock.json` carry its first three parts (npm needs three) — CI checks both. Packaging
+  takes the app version and the dmg name from `VERSION`; bump all of them in the same commit.
 - Keep `docs/IMPLEMENTATION-STATUS.md` current. Mark each item as one of: unit-tested (mocked),
   verified against real Azure, verified with real Codex, or needs a human listening check.
 - Tests leave the machine as they found it: apps / windows they opened are closed (`scripts/lib/desktop.mjs`),
