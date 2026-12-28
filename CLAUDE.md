@@ -38,6 +38,9 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
 
 ## Quality bar
 
+- Small changes (README / docs, a script tweak, a one-line fix) are committed straight to `main` — no branch, no PR.
+  Branch + PR only for a feature.
+
 - Every commit passes `npm run typecheck` and `npm test` (CI runs them on Linux). Packaging
   (`npm run make`) and the e2e suites in `scripts/` run on the owner's Mac before merging a feature.
 - `VERSION` (four parts, `0.x.y.z`) must equal the newest `CHANGELOG.md` heading — CI checks it.
