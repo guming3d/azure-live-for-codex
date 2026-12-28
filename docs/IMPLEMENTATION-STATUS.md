@@ -10,7 +10,7 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R3 | Microphone (silent track on mute), camera, window (macOS picker), desktop, fixed-size mixer, black-frame detection, stop = no frames | 0.2.0.0 | A: window + desktop + switch verified with pixel checks (owner picked the window); test camera; **H** real mic and real camera |
 | R4 | Share-change context to Live | 0.2.0.0 | M, A |
 | R5 | Codex app-server lifecycle, new/resume thread, restart | 0.2.0.0 | M, C (resume: not yet run) |
-| R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C · 0.2.7.1 request = only words GPT-Live has not answered: M, A+C (installed app 2026-12-28: \"What's today's weather\" answered by Live, then \"I'm in Shanghai\" delegated alone with the question in context; Codex answered the weather) |
+| R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C · 0.2.7.1 request = only words GPT-Live has not answered: M, A+C (installed app 2026-12-28: "What's today's weather" answered by Live, then "I'm in Shanghai" delegated alone with the question in context; Codex answered the weather) |
 | R7 | Backend model / effort selection, Auto | 0.2.0.0 | M, C (Auto → medium observed) |
 | R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations A+C (Tavily, scripted run) |
 | R9 | Keyframes on delegation | 0.2.0.0 | A+C |
