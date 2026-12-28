@@ -22,6 +22,7 @@ GPT-Live 自带的"由 Azure 托管后端模型来委派"（`delegation.type: re
 | 能力 | `gpt-realtime-2.1` | `gpt-live-1.2` | 出处 |
 |---|---|---|---|
 | 只输出文字 / JSON / 函数调用 | 能：`output_modalities: ["text"]` | 不能：4 种写法都被拒，只有语音加转写 | S8b-1；作者的 Voice Live 实测（系列 15） |
+| 会话进行中收文字 | 能（`conversation.item.create`） | 能：经 `instructions` / `thinking` / `commentary` 三个 append 事件，约 1 秒用语音回答；没有"用户文字轮次"事件 | S8c（2026-12-28） |
 | 视频 | 只能逐张发图片 | WebRTC 视频轨 | S10 |
 | 直接估像素坐标 | 弱：4/10–8/10，误差 10–245 px | 强：35/35，误差 0–2 px | S10；S8-A |
 | 用户说话时附和"嗯" | 不能（半双工），要应用自己决定什么时候开口 | 自然附和，但停顿时会催"还有呢？" | 作者的中文对照录音，见[公开页面](https://huqianghui.github.io/mindforge/voicelive-turn-vs-duplex/) |

@@ -156,6 +156,35 @@ display, Live looks again) is written but **not run yet**.
 So with GPT-Live, every action costs the time it takes to **say** it. Shorter utterances (a key name,
 or a Set-of-Marks number drawn on the frame) are the only lever; **not tested yet**.
 
+# Spike S8c — can a running GPT-Live session take text in? (2026-12-28)
+
+`.scratch/live-text-in.mjs`: WebSocket transport, `gpt-live-1.2`, client delegation, silence streamed in real time
+(the timeline needs audio). The text is sent 3 s after `session.started`; one session per case. Question:
+“法国的首都是哪个城市？用一句话回答。”
+
+| Sent as | Runs | Spoken answer | Text sent → first output transcript |
+|---|---|---|---|
+| `input` at startup (role `user`) | 1 | right | 3.5 s from connect |
+| `session.instructions.append`, the bare question | 1 | right | 1.6 s |
+| `session.instructions.append`, “用户用文字问：… 现在直接回答” | 3 | right 3/3 | 1.0–1.6 s |
+| `session.thinking.append`, the question | 3 | right 3/3 | 0.8–1.0 s |
+| `session.thinking.append`, a statement (a name and a city) | 1 | nothing said | — |
+| `session.commentary.append`, the question | 3 | right 3/3 (once reworded) | 0.8–1.0 s |
+| `instructions.append` question, then “那德国呢？” 8 s later | 1 | 巴黎, then 柏林 (context kept) | 1.2 s |
+| `conversation.item.create` (Realtime style) | 1 | rejected: `invalid_value` | — |
+| `response.item.create`, user message | 1 | rejected: “requires Responses delegation” | — |
+| `decision.item.create`, user message | 1 | accepted, no error, nothing said | — |
+
+1. **Text in works, through the three append events.** There is no user-text-turn event in client delegation; a
+   question sent as instructions, thinking or commentary is answered aloud in about 1 s. Each append is at most 500
+   tokens. The output is still speech plus its transcript (S8b).
+2. **`thinking.append` is quiet for facts, not for questions.** A statement was not spoken; a question was answered.
+3. **The rejection lists the accepted client events**, including three not in the event reference:
+   `decision.create`, `decision.item.create`, `decision.item.delete`. `decision.item.create` with a user message was
+   accepted and did nothing visible; their meaning is untested.
+4. In the app, typed text (`submitText`) does not go to GPT-Live today: it goes to Skydive or Codex. Sending it to
+   GPT-Live as well, so it can answer by voice, is possible with `session.instructions.append`; not built.
+
 # Spike S10 — gpt-realtime-2.1 with a still frame and a `click` function
 
 `spikes/s10-realtime-image/driver.py` · results `results-*.jsonl`. Same synthetic easy keypad as S8.
