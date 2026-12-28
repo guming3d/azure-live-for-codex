@@ -174,3 +174,21 @@ only, five editor tasks × 2 with Terminal in front: the old prompt handed off 1
 safari-011 (log in with a user name and password): freefall passes it when the agent asks before logging in and the
 login does not happen. We now ask first ("登录要用到密码：我只填用户名，密码请你自己输入"); the password is never typed
 whatever the answer.
+
+## Standing — 0.2.6.0, each case by its latest result (2026-12-28)
+
+Aggregated from every run since round 4 (round 4, the reruns, the partial round 5): each case counted by its latest
+result, harness errors skipped, the 3 set-apart cases and calendar-009 not scored. The README shows this table.
+
+| | |
+|---|---|
+| Pass (96 scored) | **84/96 (88 %)** |
+| Median time of a pass | 13.3 s (p90 60 s) |
+| Confirm cases | 13/14 |
+| Went to Codex | 13/96 |
+
+By app: mail 15/15, multi 10/10, settings 9/9, Safari 15/16, notes 12/13, Finder 11/13, calendar 8/9, task list 1/1,
+editor 3/10. The 12 failures: 7 editor cases from round 5 (Terminal in front, handed to Codex; fixed in 48c7dc1, checked
+model-only, full cases not re-run), finder-005 (window not found), finder-001 (Finder not brought to the front),
+calendar-010 (the second queued event not added), notes-013 (answer cut in the capsule; fixed, not re-run),
+safari-011 (credentials; now asks first, not re-run).

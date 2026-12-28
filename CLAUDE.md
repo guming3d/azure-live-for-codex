@@ -49,10 +49,11 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
 - Tests leave the machine as they found it: apps / windows they opened are closed (`scripts/lib/desktop.mjs`),
   and the Codex threads they created are **deleted**, not archived (`scripts/lib/codex-threads.mjs`,
   one `await deleteTestThreadsOnExit()` at the top of every app test).
-- README `## 实测` shows only the latest result: one summary of the most recent full run, plus one line on what
-  changed after it (reruns, partial rounds). Every time `docs/TEST-RESULTS.md` gets a new round or rerun, **replace**
-  that section in the same commit — no version-by-version comparison table, no older rounds; history stays in
-  `docs/TEST-RESULTS.md`.
+- README `## 实测` shows only the **current version** (`VERSION`): each scored case counted by its latest result from
+  `~/E2E/results/*/results.json` (full runs, reruns and partial rounds alike; `harness_error` records skipped; the 3
+  set-apart cases and calendar-009 not scored), all attributed to the current version. No version-by-version table,
+  no older rounds — history stays in `docs/TEST-RESULTS.md`. Every new round or rerun re-aggregates and replaces the
+  section in the same commit, together with the "Standing" section at the end of `docs/TEST-RESULTS.md`.
 - Do not claim something works without running it. Spike logs live in `.scratch/` (git-ignored);
   write the conclusions into `docs/`.
 
