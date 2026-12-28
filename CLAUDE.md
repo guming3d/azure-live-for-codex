@@ -51,7 +51,8 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
   one `await deleteTestThreadsOnExit()` at the top of every app test).
 - README is bilingual: `README.md` (English, the default GitHub shows) and `README.zh-CN.md` (Chinese), with a
   language switch on the second line under the badges. Any README change is made in **both** files in the same commit,
-  same sections in the same order; the rules below apply to both.
+  same sections in the same order; the rules below apply to both. Diagrams with text have a version per language
+  (`x.svg` Chinese, `x.en.svg` English); change both together and render them to PNG to check before committing.
 - README `## Test results` / `## 实测` shows only the **current version** (`VERSION`): each scored case counted by its latest result from
   `~/E2E/results/*/results.json` (full runs, reruns and partial rounds alike; `harness_error` records skipped; the 3
   set-apart cases and calendar-009 not scored), all attributed to the current version. No version-by-version table,

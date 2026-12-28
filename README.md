@@ -91,7 +91,7 @@ Four act modes (Settings → Skydive): **Background** (default; doesn't switch t
 
 ## Where a sentence goes
 
-![Where a sentence goes: GPT-Live answers directly, Skydive finishes it in the app, Codex does the heavy work](docs/images/how-it-works.svg)
+![Where a sentence goes: GPT-Live answers directly, Skydive finishes it in the app, Codex does the heavy work](docs/images/how-it-works.en.svg)
 
 At the core of Skydive is a **planner loop** (`src/main/planner`):
 

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 545" width="1200" height="545" role="img" font-family="Segoe UI, Helvetica, Arial, PingFang SC, sans-serif">
+<title>Where a sentence goes</title>
+<desc>You speak or type; GPT-Live listens and watches, and answers what it can by itself; tasks in an app go to the Skydive planner loop; reading files, running commands and work across apps go to Codex on your Mac. Anything that can't be undone asks you first.</desc>
+<defs>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0b2545" flood-opacity="0.10"/></filter>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a96a6"/></marker>
+</defs>
+<rect width="1200" height="545" rx="18" fill="#f6f8fb"/>
+<text x="40" y="52" font-size="24" font-weight="800" fill="#18202a">Where a sentence goes</text>
+<text x="40" y="80" font-size="14" fill="#4f5b69">Answers right away when it can; finishes the job in the app when it has to act; heavy work goes to Codex on your Mac. Anything that can't be undone asks first, every step.</text>
+
+<!-- You -->
+<g filter="url(#sh)"><rect x="40" y="200" width="190" height="150" rx="16" fill="#ffffff"/></g>
+<rect x="40" y="200" width="190" height="6" rx="3" fill="#e08a00"/>
+<text x="135" y="246" font-size="20" font-weight="800" fill="#18202a" text-anchor="middle">You</text>
+<text x="135" y="276" font-size="13.5" fill="#4f5b69" text-anchor="middle">Speak (interrupt anytime)</text>
+<text x="135" y="298" font-size="13.5" fill="#4f5b69" text-anchor="middle">or type</text>
+<text x="135" y="320" font-size="13.5" fill="#4f5b69" text-anchor="middle">Share a window / desktop</text>
+
+<!-- Live -->
+<g filter="url(#sh)"><rect x="290" y="190" width="230" height="170" rx="16" fill="#ffffff"/></g>
+<rect x="290" y="190" width="230" height="6" rx="3" fill="#0078d4"/>
+<text x="405" y="236" font-size="19" font-weight="800" fill="#0078d4" text-anchor="middle">Azure GPT-Live</text>
+<text x="405" y="266" font-size="14" fill="#4f5b69" text-anchor="middle">Listens and watches live</text>
+<text x="405" y="288" font-size="14" fill="#4f5b69" text-anchor="middle">Decides who should do it</text>
+<text x="405" y="310" font-size="14" fill="#4f5b69" text-anchor="middle">Tells you the result by voice</text>
+
+<path d="M230,275 H282" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+
+<!-- three outcomes -->
+<path d="M520,250 C560,250 560,150 604,150" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<path d="M520,275 H604" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<path d="M520,300 C560,300 560,420 604,420" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+
+<g filter="url(#sh)"><rect x="612" y="110" width="548" height="80" rx="14" fill="#ffffff"/></g>
+<rect x="612" y="110" width="6" height="80" rx="3" fill="#0078d4"/>
+<text x="636" y="142" font-size="17" font-weight="800" fill="#18202a">Answers directly</text>
+<text x="636" y="170" font-size="14" fill="#4f5b69">Chat, and questions about what is on the screen</text>
+<text x="1140" y="142" font-size="14" font-weight="700" fill="#0078d4" text-anchor="end">speaks in about 1 s</text>
+
+<g filter="url(#sh)"><rect x="612" y="210" width="548" height="130" rx="14" fill="#ffffff"/></g>
+<rect x="612" y="210" width="6" height="130" rx="3" fill="#6d3fd6"/>
+<text x="636" y="242" font-size="17" font-weight="800" fill="#18202a">Skydive: done in the app</text>
+<text x="1140" y="242" font-size="14" font-weight="700" fill="#6d3fd6" text-anchor="end">median 14 s</text>
+<g font-size="13" font-weight="700" fill="#6d3fd6">
+<rect x="636" y="258" width="92" height="30" rx="15" fill="#f1ecff"/><text x="682" y="278" text-anchor="middle">See screen</text>
+<text x="734" y="278" fill="#8a96a6">→</text>
+<rect x="752" y="258" width="98" height="30" rx="15" fill="#f1ecff"/><text x="801" y="278" text-anchor="middle">Write a line</text>
+<text x="856" y="278" fill="#8a96a6">→</text>
+<rect x="874" y="258" width="96" height="30" rx="15" fill="#fff1e0"/><text x="922" y="278" text-anchor="middle" fill="#b86200">Safety gate</text>
+<text x="976" y="278" fill="#8a96a6">→</text>
+<rect x="994" y="258" width="56" height="30" rx="15" fill="#f1ecff"/><text x="1022" y="278" text-anchor="middle">Run</text>
+<text x="1056" y="278" fill="#8a96a6">→</text>
+<rect x="1074" y="258" width="66" height="30" rx="15" fill="#f1ecff"/><text x="1107" y="278" text-anchor="middle">Check</text>
+</g>
+<text x="636" y="318" font-size="13.5" fill="#4f5b69">One-step shortcuts in Calendar, Notes, Mail and Finder; never deletes, never sends</text>
+
+<g filter="url(#sh)"><rect x="612" y="360" width="548" height="122" rx="14" fill="#ffffff"/></g>
+<rect x="612" y="360" width="6" height="122" rx="3" fill="#13804c"/>
+<text x="636" y="392" font-size="17" font-weight="800" fill="#18202a">Codex: heavy work on your Mac</text>
+<text x="1140" y="392" font-size="14" font-weight="700" fill="#13804c" text-anchor="end">1–3 min</text>
+<text x="636" y="420" font-size="14" fill="#4f5b69">Reads code, runs commands, works across several apps</text>
+<text x="636" y="442" font-size="14" fill="#4f5b69">Uses your ~/.codex config, MCP servers and threads</text>
+<text x="636" y="464" font-size="14" fill="#4f5b69">Takes over when Skydive can't finish, with a screenshot and the open file</text>
+
+<text x="40" y="518" font-size="13" fill="#6b7685">Send, delete, pay, buy, log in, close a window: it asks first (click "Run", or say "confirm"); "cancel" or 30 s with no answer does nothing. Passwords are never typed.</text>
+</svg>
