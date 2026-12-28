@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.2.8.0 (2026-12-28)
+
+Round 5 on freefall's 100-case suite (docs/TEST-RESULTS.md): 96 of 96 scored cases pass (0.2.6.0: 84/96); 26
+over-asks in 11 cases are still open.
+
+### Added
+- **Done check** (`src/main/planner/checker.ts`): before the planner's `done` is believed, a second model call looks at
+  the task, every line that ran with its result, the claim, the app's texts and a fresh screenshot, and answers
+  done / not done (what is missing) / unsure. Not done sends the planner back with what is missing (at most twice; a
+  third done stands, marked as not confirmed). freefall's step_done on the model's claim, plus the action log: a claim
+  with nothing behind it is caught. Same model as the planner (quality first). Model-only probe on Azure, 10 cases × 3:
+  25/30 as expected, 27/30 right in effect (an unsure counts as done); the miss is a calendar typed in by hand whose day
+  the text alone cannot show (the screenshot is attached in the app; not yet run on the screen).
+- **A decision model first** (freefall's decider, TypeSafe Jev's System One API): `jev-latest` answers how likely the
+  task is done in ~0.3 s; p ≥ 0.65 is done at once, p < 0.35 not done (the planner model names what is missing), in
+  between or no answer the planner model decides. Same probe: 30/30 right with the check's rules (28/30 with a plain
+  question), median 0.3 s. Text only, no screenshot. Key from `TYPESAFE_API_KEY`, never stored.
+- **Settings → Skydive → Planner and done check**: planner model, done check (decision model first / planner model only
+  / off), decision model, API base, key status, a connection test with made-up content. Settings → Privacy lists what
+  the planner model and the decision model receive.
+- Diagrams: every model is drawn where it is used (gpt-realtime and the decision model were missing); the architecture
+  and routing diagrams show the planner loop and the done check; `scripts/make-diagrams.py` also writes the README's
+  diagram in both languages.
+- **`excel.set`**: Excel's active sheet, many cells in one line (numbers as numbers, `=` as a formula); a cell that is
+  not empty is kept unless `replace`. Replaces one Go To dialog per cell (11 turns and a row left out, 2026-12-27).
+  The script compiles; not yet run against Excel.
+
+### Fixed
+- "Add Call mum tomorrow at 5 pm too" went to the to-do list and was reported as added to the calendar
+  (calendar-010): something with a day or a time is a calendar event; the done check catches the claim as well.
+- "Open Finder" reported Finder in front while another app came forward after it (finder-001, 2 of 7 runs): the app
+  now checks the front app and asks again up to twice.
+- From the first 50 cases of round 5 (2026-12-28):
+  - Code editor: typing into VS Code's editor failed, and Skydive's hand-off to Codex could not write in the project.
+    New `file.create` (new files only) and `file.append` (one line at the end) actions; a hand-off may also write in the
+    project of the file open in front (the folder with .git above it).
+  - "Delete X" was answered with a question in words ("I can move it to the Trash"), so the app never asked and nothing
+    was done: the planner now does the step and the app's own confirmation asks (model-only probe 4/4).
+  - "The invoice email" was ambiguous among similar subjects in the account's own inbox: the one with the user's words
+    is taken (4/4).
+  - "How many files are in Downloads?": `finder.list` gives the counts first (the 600-character cut hid them).
+  - An instant "open X" shows as working while the app opens (2.9 s for Mail).
+  - The suite's own Trash step failed on macOS 27 (-1728) in every run, so finder-007 could never pass: fixed in the
+    suite's compatibility layer (`as alias`).
+
 ## 0.2.7.4 (2026-12-28)
 
 ### Fixed

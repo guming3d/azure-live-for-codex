@@ -18,8 +18,9 @@ import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
 import { EscDetector, emergencyStop } from "./skydive/stopWatch";
-import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
+import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
+import { jevAsk, jevDecide } from "./planner/checker";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
 import { costUsd } from "./planner/prices";
@@ -55,6 +56,9 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveRealtimeModel: "gpt-realtime-2.1",
   skydivePlanner: true,
   skydivePlannerModel: "gpt-6.1-terra",
+  skydiveDoneCheck: "decider",
+  skydiveDeciderModel: "jev-latest",
+  skydiveDeciderBaseUrl: "https://api.typesafe.ai/v1",
   skydiveShortcut: "Control+Space",
   skydiveActMode: "background",
   skydiveAppNotes: {},
@@ -198,7 +202,7 @@ const bridge = new DelegationBridge({
     const params: Record<string, unknown> = {
       threadId,
       input,
-      sandboxPolicy: readOnly ? { type: "readOnly" } : { type: "workspaceWrite", writableRoots: state.codex.threadCwd ? [state.codex.threadCwd] : [] },
+      sandboxPolicy: readOnly ? { type: "readOnly" } : { type: "workspaceWrite", writableRoots: writableRootsFor(threadId) },
       approvalPolicy: "on-request",
     };
     if (model) params.model = model;
@@ -615,14 +619,16 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
       bridge.instruct(`${rules.label}模式：应用没有执行。用一句很短的话告诉用户，如果执行会${inst.label}。不要播报这条说明。`);
       return true;
     }
+    // Working while the app opens (Mail took 2.9 s): the capsule and anyone watching see it is not done yet.
+    skydive.acting(tr(`正在${inst.label}…`, `${inst.label}…`));
     if (!axList) await refreshAxList(true);
     const frontWas = axList?.pid ?? 0;
     // "Open Calendar": the person wants to see it, so it comes to the front in every acting mode; only a request that
     // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
     const activate = rules.activate || inst.front;
     const r = await executor.send({ op: "open", name: appAlias(inst.name), activate }, 12000);
-    if (r.ok && activate && r.app) await frontApp(String(r.app));
-    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
+    const fr = r.ok && activate && r.app ? await ensureFront(String(r.app), Number(r.pid)) : null;
+    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, frontNow: fr?.front, tries: fr?.tries, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
     skydive.acting(tr(`已打开「${r.app}」${activate ? "" : "（在后台）"}`, `Opened "${r.app}"${activate ? "" : " (in the background)"}`));
@@ -831,6 +837,32 @@ function frontApp(app: string): Promise<void> {
   return new Promise((res) => execFile("/usr/bin/open", ["-a", app], { timeout: 8000 }, () => res()));
 }
 
+/** Bring the app `pid` to the front and check that it is there (the helper's accessibility focus, no new permission);
+ *  ask again up to twice. "Open Finder" reported front while the app opened just before came forward after it:
+ *  2 of 7 runs of finder-001 (2026-12-27). */
+async function ensureFront(app: string, pid: number): Promise<{ front: string; tries: number }> {
+  let front = "";
+  for (let i = 1; i <= 3; i++) {
+    await frontApp(app);
+    await new Promise((r) => setTimeout(r, 250 * i));
+    const f = await executor.send({ op: "frontmost" }, 3000).catch(() => null);
+    front = String(f?.name ?? "");
+    if (!f?.ok || !Number(f.pid) || !pid || Number(f.pid) === pid) return { front, tries: i }; // unknown counts as there
+  }
+  return { front, tries: 3 };
+}
+
+/** Where a turn may write: the thread's workspace, and for a Skydive hand-off also the project of the file open in front. */
+function writableRootsFor(threadId: string): string[] {
+  const roots = state.codex.threadCwd ? [state.codex.threadCwd] : [];
+  if (skydive.state.active && threadId === skydive.state.threadId) {
+    const proj = projectRootOf(axList?.document, os.homedir(), existsSync);
+    if (proj && !roots.includes(proj)) roots.push(proj);
+    log("skydive.handoff.roots", { roots });
+  }
+  return roots;
+}
+
 /** What people call an app, to the app on this Mac ("my code editor" opened nothing, 2026-12-26). */
 function appAlias(name: string): string {
   const n = name.trim().toLowerCase().replace(/^(the|my)\s+/, "");
@@ -870,7 +902,7 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
   const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
-  if (r.ok && r.app) await frontApp(String(r.app));
+  if (r.ok && r.app) { const fr = await ensureFront(String(r.app), Number(r.pid)); if (fr.tries > 1) log("planner.open.front", { app: r.app, ...fr }); }
   if (r.ok) bgTarget = null;
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
 }
@@ -928,6 +960,12 @@ function plannerDeps(): PlannerDeps {
       });
     }),
     stream: plannerStream(),
+    // The done check (checker.ts), Settings → Skydive: the planner model (quality first, owner 2026-12-28), with a
+    // decision model asked first when its key is set (TypeSafe Jev, as freefall): ~0.3 s; the planner model when unclear.
+    check: state.settings.skydiveDoneCheck === "off" ? undefined : plannerStream(),
+    decide: state.settings.skydiveDoneCheck === "decider" && childEnv.TYPESAFE_API_KEY
+      ? jevDecide(childEnv.TYPESAFE_API_KEY, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl })
+      : undefined,
     stopped: () => plannerStop,
     log,
   };
@@ -1699,6 +1737,7 @@ async function discoverEnvironment(): Promise<void> {
     demo: app.commandLine.hasSwitch("alc-demo"),
     azureKeyEnv: keyEnv,
     hasAzureKey: Boolean(apiKey),
+    hasDeciderKey: Boolean(childEnv.TYPESAFE_API_KEY),
     codexProvider: codexCfg?.provider ?? null,
     problems,
   };
@@ -1806,7 +1845,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveDoneCheck", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -2005,6 +2044,17 @@ function registerIpc(): void {
     const r = await checkDeployment(nodeWs(realtimeUrl(codexCfg.baseUrl, name), apiKey));
     log("skydive.realtime.check", { model: name, ...r });
     return r;
+  });
+
+  ipcMain.handle(IPC.checkDecider, async (e) => {
+    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    const key = childEnv.TYPESAFE_API_KEY;
+    if (!key) return { ok: false, error: tr("没有找到环境变量 TYPESAFE_API_KEY", "The TYPESAFE_API_KEY environment variable is not set") };
+    // Made-up content only: nothing of the user's leaves the Mac for a test.
+    const r = await jevAsk(key, { task: "Make a new note called Test", claim: "Made a note called Test", actions: ['press #1 "New Note" → ok', 'type "Test" → ok'], app: "Notes", window: "Notes", texts: ["Test"], image: null },
+      { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl });
+    log("skydive.decider.check", { model: state.settings.skydiveDeciderModel, ok: r.p !== null, ms: r.ms, error: r.error });
+    return r.p !== null ? { ok: true, ms: r.ms, p: r.p } : { ok: false, ms: r.ms, error: r.error };
   });
 
   ipcMain.handle(IPC.restartCodex, async (e) => {

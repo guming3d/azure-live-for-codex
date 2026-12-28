@@ -99,28 +99,44 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 
 - **Look**: each turn, the planner model (default `gpt-6.1-terra`) gets a screenshot of the window, the numbered UI elements (`#3 button "New Note"`), the text on screen and the menu commands.
 - **Act as it writes**: the model writes one command per line, and each line runs as soon as it is written; once the UI settles it looks at the result, until the task is done. Before it says "done", it must see the evidence in a screenshot or a returned result.
-- **Shortcut actions**: common actions in Calendar, Notes, Mail and Finder run in one step through vetted AppleScript, only inside your home folder, never deleting, never sending.
+- **Shortcut actions**: common actions in Calendar, Notes, Mail, Finder and Excel (filling many cells at once) run in one step through vetted AppleScript, only inside your home folder, never deleting, never sending.
+- **Done check**: before a "done" is believed, it is checked against the task, every line that ran, its result and what is on screen. A **decision model** answers first (TypeSafe's `jev-latest`, about 0.3 s, only how likely it is done); when it is unsure, or says not done, the planner model looks again with a fresh screenshot and names what is missing (an event only put on the to-do list, a row of cells left out), and the planner goes back and does it. Without a decision model key, the planner model checks alone.
 - **Safety gate**: every line is checked before it runs; risky buttons and shortcuts ask you first, and password fields are never typed into.
+
+## Architecture
+
+![How Azure Live for Codex works: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
+
+| Model | Where | What it does |
+|---|---|---|
+| `gpt-live-1.2` | Azure | Voice and screen in real time; answers what it can, delegates the rest |
+| `gpt-6.1-terra` | Azure | Skydive's planner: one line per look at the screen; names what is missing when the check is unsure |
+| `jev-latest` (decision model, optional) | TypeSafe | The done check: how likely the task is done, in about 0.3 s, text only |
+| `gpt-realtime-2.1` | Azure | Rehearse and Guide modes (and with the planner loop off): one step from the accessibility list |
+| Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
+| — | your Mac | Instant commands ("open X", "next slide") use no model |
+
+Details, routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
 
 ## Test results
 
-On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.6.0**, each case counted by its latest result:
+On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
-| Pass (96 scored cases) | **84 / 96 (88 %)** |
-| Time of a passing case | median **13.3 s**, p90 60 s |
-| Cases that must ask you first (send, delete, buy, enter a password) | 13 / 14 |
-| Cases handed to Codex | 13 / 96 |
-| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 15/16, Notes 12/13, Finder 11/13, Calendar 8/9, code editor 3/10 |
+| Pass (96 scored cases) | **96 / 96 (100 %)** |
+| Time of a passing case | median **17.1 s**, p90 76 s |
+| Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
+| Cases handed to Codex | 10 / 96 |
+| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 16/16, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1 |
 
-The 12 failures: 7 code-editor cases failed because a Terminal window was in front after the test reset, so the task went straight to Codex, and the system does not let Codex operate Terminal (fixed by opening the app the task needs first; checked at the model level only, the full cases not yet re-run). The other 5: a Finder window not found, Finder not brought to the front, the second queued calendar event not added, an answer cut short after a list stopped at its failed step, and asking before logging in.
+What is still weak: 26 questions the app did not need to ask, in 11 cases, most of them from tasks handed to Codex (its tool calls ask for approval: 7 in one mail draft, 6 in one web search), and closing a window (cmd+w) asks too. 3 cases depend on this account's own files and are not scored (29 files in Downloads where the suite expects 6; twenty screenshots on the Desktop where it expects one).
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` is used only in Rehearse / Guide mode. Optional: export `TYPESAFE_API_KEY` for the decision model of the done check (Settings → Skydive → Planner and done check, where the model, its address and a connection test are).
 2. **Build**:
 
    ```bash
