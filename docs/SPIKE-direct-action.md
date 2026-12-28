@@ -182,8 +182,24 @@ or a Set-of-Marks number drawn on the frame) are the only lever; **not tested ye
 3. **The rejection lists the accepted client events**, including three not in the event reference:
    `decision.create`, `decision.item.create`, `decision.item.delete`. `decision.item.create` with a user message was
    accepted and did nothing visible; their meaning is untested.
-4. In the app, typed text (`submitText`) does not go to GPT-Live today: it goes to Skydive or Codex. Sending it to
-   GPT-Live as well, so it can answer by voice, is possible with `session.instructions.append`; not built.
+4. In the app, typed text (`submitText`) does not go to GPT-Live today: it goes to Skydive or Codex.
+
+**Over WebRTC, in the app** (`.scratch/webrtc-text-in.mjs`: the installed app, a silent WAV as the microphone, text
+sent with `window.__alcAsk` → `session.instructions.append` on the data channel):
+
+| Sent | Spoken answer | Text sent → first assistant line in the app |
+|---|---|---|
+| The wrapped question, twice | right 2/2 | 1.2–1.3 s |
+| The bare question | right | 1.0 s |
+| “用户用文字接着问：那德国呢？” | 柏林 (context kept) | 0.7 s |
+| A read-only task: “看一下当前项目里有哪些文件，只看不要改” | “我先只读看一下项目文件”, then asked the user to say it again | 5.5 s |
+
+5. **Same as over WebSocket for questions.** No user line appears in the transcript: appended text produces no
+   input transcript.
+6. **A typed task is lost if it goes through GPT-Live.** For the task, GPT-Live created 4 client delegations in 8 s
+   (main.log) and no task started: a delegation carries no text, the bridge builds the request from the input
+   transcript, and there was none, so each was taken as "no new text" and dropped. Typed tasks therefore have to keep
+   going to Skydive / Codex directly, as they do now.
 
 # Spike S10 — gpt-realtime-2.1 with a still frame and a `click` function
 
