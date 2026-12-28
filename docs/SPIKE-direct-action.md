@@ -182,7 +182,10 @@ or a Set-of-Marks number drawn on the frame) are the only lever; **not tested ye
 3. **The rejection lists the accepted client events**, including three not in the event reference:
    `decision.create`, `decision.item.create`, `decision.item.delete`. `decision.item.create` with a user message was
    accepted and did nothing visible; their meaning is untested.
-4. In the app, typed text (`submitText`) does not go to GPT-Live today: it goes to Skydive or Codex.
+4. In the app, a typed request (`submitText`) goes to Skydive or Codex first. When Skydive's route decides it is a
+   question to answer (`answer`), the app already hands the typed text to GPT-Live with `bridge.instruct(...)`
+   (`session.instructions.append`, `src/main/main.ts`) and GPT-Live answers by voice; results of typed tasks are
+   spoken through `session.commentary.append` while a session is connected.
 
 **Over WebRTC, in the app** (`.scratch/webrtc-text-in.mjs`: the installed app, a silent WAV as the microphone, text
 sent with `window.__alcAsk` → `session.instructions.append` on the data channel):
