@@ -7,7 +7,9 @@ import { tr } from "../../shared/i18n";
 export interface LiveClientEvents {
   onStatus(status: "connecting" | "connected" | "closed" | "error", detail?: string): void;
   onShare(kind: ShareKind, label: string | null, track: MediaStreamTrack | null): void;
-  onMic(enabled: boolean): void;
+  /** The mute button shows the user's own choice only: a call ending is not "muted" (the button flashed red at every
+   *  hang-up, and stayed red when the app missed the hang-up, 2026-12-28). */
+  onMicMuted(muted: boolean): void;
   onError(message: string): void;
 }
 
@@ -114,7 +116,7 @@ export class LiveClient {
     this.pc = pc;
     this.audioSender = pc.addTrack(this.mic.getAudioTracks()[0]!, this.mic);
     this.micEnabled = true;
-    this.ev.onMic(true);
+    this.ev.onMicMuted(false);
     this.videoSender = withVideo ? pc.addTransceiver("video", { direction: "sendonly" }).sender : null;
     const dc = pc.createDataChannel("oai-events");
     this.dc = dc;
@@ -219,7 +221,7 @@ export class LiveClient {
     }
     this.sendLocal({ type: enabled ? "session.input_audio.unmute" : "session.input_audio.mute" });
     this.micEnabled = enabled;
-    this.ev.onMic(enabled);
+    this.ev.onMicMuted(!enabled);
   }
 
   async shareCamera(): Promise<void> {
@@ -452,7 +454,7 @@ export class LiveClient {
     this.dc = null;
     this.audioEl.srcObject = null;
     this.micEnabled = false;
-    this.ev.onMic(false);
+    this.ev.onMicMuted(false);
     if (this.shareKind !== "none") {
       this.shareKind = "none";
       this.ev.onShare("none", null, null);

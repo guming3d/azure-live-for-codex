@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7.4 (2026-12-28)
+
+### Fixed
+- The mute button flashed red (muted) at every hang-up, before it disappeared: it now shows muted only when the user
+  muted the microphone.
+
 ## 0.2.7.3 (2026-12-28)
 
 ### Fixed

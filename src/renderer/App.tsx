@@ -25,7 +25,7 @@ type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | 
 export function App() {
   const [s, setS] = useState<AppState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [micOn, setMicOn] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
   const [share, setShare] = useState<Share>({ kind: "none", label: null, track: null });
   const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);
   const [videoFallback, setVideoFallback] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function App() {
           const st = track?.getSettings();
           api.shareChanged({ kind, label, ...(st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {}) });
         },
-        onMic: setMicOn,
+        onMicMuted: setMicMuted,
         onError: setToast,
       }),
     [],
@@ -360,8 +360,8 @@ export function App() {
               )}
             </div>
             {inCall && (
-              <button className={`icon-btn ${micOn ? "" : "muted"}`} title={micOn ? tr("静音", "Mute") : tr("取消静音", "Unmute")} onClick={() => void client.setMic(!micOn)}>
-                <Icon name={micOn ? "mic" : "mic-off"} />
+              <button className={`icon-btn ${micMuted ? "muted" : ""}`} title={micMuted ? tr("取消静音", "Unmute") : tr("静音", "Mute")} onClick={() => void client.setMic(micMuted)}>
+                <Icon name={micMuted ? "mic-off" : "mic"} />
               </button>
             )}
             {inCall && <button className="icon-btn" title={tr("打断播报", "Interrupt speech")} onClick={() => client.interruptSpeech()}><Icon name="hand" /></button>}
