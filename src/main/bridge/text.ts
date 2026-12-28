@@ -114,6 +114,8 @@ const END_REASONS: Record<string, string> = {
   closed: "通话已结束",
   connection_lost: "网络断开，通话已结束",
   create_failed: "通话没能建立",
+  content: "Azure 的内容审核拦下了这段对话，服务端结束了通话；可以重新开始通话",
+  remote_hangup: "服务端挂断了通话",
 };
 export function sessionEndText(reason: string): string {
   return END_REASONS[reason] ?? `通话已结束（原因：${reason}）`;
