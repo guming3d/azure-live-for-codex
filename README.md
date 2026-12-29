@@ -47,7 +47,7 @@ The demos below were recorded with the app in Chinese; the English lines are tra
 
 1. Open the document to write in (here an empty TextEdit document) and turn on SkyLive.
 2. Say: "In this document write: weekly meeting tomorrow at 10 a.m. in the third-floor meeting room, please bring this week's progress."
-3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (15 s, terra ≈ $0.014).
+3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (the decision model picks "in one go": gpt-realtime writes it 2.4 s after the last word).
 
 > The voice in the recording is macOS synthesized Mandarin used as the microphone input; the GIF has no sound.
 
@@ -59,7 +59,7 @@ More things to say: "Put Customer in A1 and Amount in B1", "Sum B4" (the Excel s
 
 1. Open the folder to tidy (here a demo folder on the Desktop) and turn on SkyLive.
 2. Type in the input box at the bottom: "Put the photos in this folder into a new folder called Photos", press Return.
-3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (8.6 s, ≈ $0.013; recorded before the router: several files at once now go to gpt-6.3-astra, which costs more).
+3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (several files at once are "harder steps": gpt-6.3-astra, 15.4 s, ≈ $0.20).
 
 More things to type: "Reply to Alice's lunch email and say Friday works" (saved as a draft, asks before sending), "1. Create a Taxes folder in Documents 2. Copy budget.csv from Downloads into it" (done in order; if a step fails it stops and tells you). When it needs confirmation, just type "confirm" or "cancel".
 
@@ -69,7 +69,7 @@ More things to type: "Reply to Alice's lunch email and say Friday works" (saved 
 
 1. Put what you want to ask about on screen (here an invoice in a browser), start a call and share it: **+** left of the input box → Share desktop or Share window; to show something you hold: **+** → Camera. A question needs no SkyLive (with SkyLive on, the desktop is shared by itself).
 2. Ask: "What is the total of this invoice? Which item is the most expensive?"
-3. It answers while looking: "The total is 3,845 yuan; the most expensive item is the monitor." (4.7 s, ≈ $0.0065)
+3. It answers while looking: "The total is 3,845 yuan; the most expensive is the monitor, 2,598 yuan." (the decision model picks "an answer": gpt-live answers from the shared screen, nothing is pressed)
 
 Screen, window and camera are only different inputs: GPT-Live answers the same way (scene 1 under [Architecture](#architecture)). More things to ask: "What plant is this?" or "Read me the phone number on this business card" at the camera; share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion.
 

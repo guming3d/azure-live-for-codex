@@ -237,6 +237,8 @@ try {
   }
 
   let site = null;
+  let sidebarsHidden = [];
+  let safariWasRunning = true;
   if (want("share")) {
     // Safari: a test invoice page; Skydive shares the desktop; the question is spoken.
     const page = path.join(WORK, "invoice.html");
@@ -251,12 +253,22 @@ try {
 <tr><td>上门安装</td><td class="n">1</td><td class="n">¥200</td><td class="n">¥200</td></tr>
 <tr class="t"><td>合计</td><td></td><td></td><td class="n">¥3,845</td></tr></table>`);
         speech("这张发票的合计是多少？哪一项最贵？", 9);
+        safariWasRunning = osa('application "Safari" is running') === "true";
         site = spawn("python3", ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", WORK], { stdio: "ignore" });
         await sleep(800);
         sh("open", ["-a", "Safari", "http://127.0.0.1:8765/invoice.html"]);
         await waitFor(async () => /发票/.test(osa('tell application "Safari" to get name of front window')), 15000);
         osa('tell application "Safari" to activate');
-        await sleep(1200);
+        await sleep(800);
+        // The sidebar shows the owner's own bookmarks (they got into a recording, 2026-12-29): hide it while
+        // recording, and show it again after only if it was showing.
+        for (const which of ["Bookmarks Sidebar", "Sidebar"]) {
+          if (osa(`tell application "System Events" to tell process "Safari" to exists menu item "Hide ${which}" of menu "View" of menu bar 1`) !== "true") continue;
+          osa(`tell application "System Events" to tell process "Safari" to click menu item "Hide ${which}" of menu "View" of menu bar 1`);
+          sidebarsHidden.push(which);
+          await sleep(400);
+        }
+        await sleep(1000);
         return "发票 INV-2026-118";
       },
       act: async () => {
@@ -264,7 +276,13 @@ try {
         await waitFor(async () => { const t = (await state()).transcript ?? []; return t.some((x) => x.role === "assistant" && /3,?845|3845/.test(x.text)) || logSince(m, "skydive.planner")[0]; }, 60000);
         await sleep(4000);
       },
-      cleanup: async () => { osa('tell application "Safari" to close (every window whose name is "发票 INV-2026-118")'); site?.kill(); silence(); },
+      cleanup: async () => {
+        if (sidebarsHidden.length) osa('tell application "Safari" to activate');
+        for (const which of sidebarsHidden.reverse()) osa(`tell application "System Events" to tell process "Safari" to click menu item "Show ${which}" of menu "View" of menu bar 1`);
+        sidebarsHidden = [];
+        osa('tell application "Safari" to close (every window whose name is "发票 INV-2026-118")'); site?.kill(); silence();
+        if (!safariWasRunning) osa('tell application "Safari" to quit');
+      },
     });
   }
 } finally {
