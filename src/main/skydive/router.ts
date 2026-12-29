@@ -2,7 +2,9 @@
 // step (realtime), gpt-6.1-terra's planner loop (planner), or Codex (codex). Owner, 2026-12-29: "this is the core of
 // the design". Rules first (instant commands are handled before this; obvious heavy work goes to Codex), then the
 // decision model's choice question (TypeSafe jev-latest, ~0.3 s). Measured, model only (scripts/router-eval):
-// rules + decision model 95.4 % on 141 labelled requests, 93.3 % on 30 held out; rules + terra 82.3 % / 60 %, 1.4 s.
+// rules + decision model 94.6 % on 148 labelled requests, 94.1 % on 34 held out (median 0.29 s); rules alone 74.3 %;
+// rules + terra 82.3 % on the first 141, 1.4 s. A wider realtime description ("a few actions in one go") scored
+// 92.6 % / 94.1 %, so this one stays.
 
 export type Handler = "answer" | "realtime" | "planner" | "codex";
 

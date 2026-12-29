@@ -8,8 +8,9 @@ the terra planner loop does several, or Codex does heavy work.
 ### Added
 - `src/main/skydive/router.ts`: rules first (code, tests, scripts, git, the web → Codex), then the decision model
   `jev-latest` (a choice question, 3 s timeout) picks answer / realtime / planner / codex; no key or an error → the
-  planner loop. Logged as `skydive.router`. Model-only evaluation (`scripts/router-eval`): 95.0 % of 141 labelled
-  sentences, 93.3 % of 30 held out, median 0.28 s (rules alone 75.9 %, terra picking 82.3 %).
+  planner loop. Logged as `skydive.router`. Model-only evaluation (`scripts/router-eval`): 94.6 % of 148 labelled
+  sentences, 94.1 % of 34 held out, median 0.29 s (rules alone 74.3 %; terra picking 82.3 % on the first 141). A wider
+  gpt-realtime description scored 92.6 % / 94.1 % and was not kept.
 - One level up when a level can't finish: gpt-realtime (not on the list, not a click, failed, no change) → the planner
   loop (`skydive.router.escalate`) → Codex.
 - Settings → Skydive → "Who takes a request": automatic (default) or always the planner loop (`skydiveRouter`).

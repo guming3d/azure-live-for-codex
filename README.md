@@ -148,6 +148,18 @@ Whatever the direction, a step that can't be undone stops and asks you first, an
 
 </details>
 
+### How the routing was checked
+
+| What | Result |
+|---|---|
+| The router alone (model only, no desktop; `scripts/router-eval`) | 94.6 % of 148 labelled requests, 94.1 % of 34 held out, median 0.29 s a decision; rules alone 74.3 % / 44.1 %; terra as the router 82.3 % (on the first 141), 1.4 s |
+| A wider gpt-realtime description ("a few actions in one go") | 92.6 % / 94.1 %: worse, so the original stays. jev already sends most requests of a few actions on what is on screen to gpt-realtime (22 of 23) |
+| A gpt-realtime decision, in the app (logs) | median 0.78 s, p90 1.16 s (1,285 decisions) |
+| A terra planner turn, in the app (logs) | median 3.2 s (first token 2.7 s), p90 5.0 s (1,732 turns); a request is done in a median 2 turns, 12.5 s |
+| gpt-live saying a result it is handed | first audio after 1.6 s (1.2–1.8) |
+
+So the steps in between are silent in every direction and only the result is spoken. Several steps stay with terra: the time goes into terra's turns (~3 s each), and speaking its result adds about 1.6 s.
+
 ### The Operator (`alc-input`)
 
 The **Operator** in the diagrams is `alc-input` (alc = **A**zure **L**ive for **C**odex), a Swift program bundled in the app (`native/alc-input.swift`). The app sends it one JSON command per line ("list this app's elements", "press #3") and it calls macOS directly:

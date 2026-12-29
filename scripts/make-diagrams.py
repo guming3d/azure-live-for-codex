@@ -795,7 +795,7 @@ def scene_realtime():
     ], MUTED)
     ns = [
         t("和规划循环的区别：一次回复给出全部步骤，不看截图、不边做边看，所以快（约 1–2 秒，规划循环每轮 2–6 秒）。", "Unlike the planner loop it gives every step in one reply, with no screenshot and no looking between steps: ~1–2 s, against 2–6 s per planner turn."),
-        t("路由评测（模型层，不动电脑）：141 句标注 95.0 % 选对，30 句留出集 93.3 %，中位 0.28 秒；只用规则 75.9 %，用 terra 选 82.3 %。", "Router eval (model only): 95.0 % of 141 labelled, 93.3 % of 30 held out, median 0.28 s; rules alone 75.9 %, terra 82.3 %."),
+        t("路由评测（模型层，不动电脑）：148 句标注选对 94.6 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。", "Router eval (model only): 94.6 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules alone 74.3 %."),
         t("做不完就往上交一级：gpt-realtime → terra 规划循环 → Codex，从不跳过安全关。", "What it can't finish goes one level up: gpt-realtime → the terra planner loop → Codex, never past the gate."),
     ]
     notes(g, y, t("要点", "What matters"), ns, MUTED)
@@ -888,7 +888,8 @@ def decision_map():
     ], TS, (t("谁、按什么", "Who, by what"), t("结果", "Then")))
     ns = [
         t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断。", "\"The app\" is this app's own code: no model, fixed rules."),
-        t("路由评测（模型层，不动电脑）：141 句标注选对 95.0 %，30 句留出集 93.3 %，中位 0.28 秒；只用规则 75.9 %，用 terra 选 82.3 %。", "Router eval (model only): 95.0 % of 141 labelled, 93.3 % of 30 held out, median 0.28 s; rules alone 75.9 %, terra 82.3 %."),
+        t("路由评测（模型层，不动电脑）：148 句标注选对 94.6 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。", "Router eval (model only): 94.6 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules alone 74.3 %."),
+        t("应用日志实测：gpt-realtime 出一次决定中位 0.78 秒，terra 每轮 3.2 秒，gpt-live 收到结果 1.6 秒开口；每个方向的中间过程都不出声。", "App logs: gpt-realtime decides in 0.78 s, a terra turn takes 3.2 s, gpt-live speaks 1.6 s after the result; silent in between."),
     ]
     notes(g, y, t("要点", "What matters"), ns, TS)
     fit(g, y + notes_h(ns))

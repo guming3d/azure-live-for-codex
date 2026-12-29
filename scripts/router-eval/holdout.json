@@ -30,6 +30,10 @@
     {"id": "h-cx-5", "app": "Code", "text": "统计一下这个仓库每个人提交了多少次", "label": "codex"},
     {"id": "h-in-1", "app": "Finder", "text": "打开备忘录", "label": "instant"},
     {"id": "h-in-2", "app": "Safari", "text": "Next tab", "label": "instant"},
-    {"id": "h-in-3", "app": "Safari", "text": "缩小一点", "label": "instant"}
+    {"id": "h-in-3", "app": "Safari", "text": "缩小一点", "label": "instant"},
+    {"id": "hgo-001", "app": "TextEdit", "text": "全选然后复制", "label": "realtime"},
+    {"id": "hgo-002", "app": "Safari", "text": "Type 'blue mug' in the search field and press Return", "label": "realtime"},
+    {"id": "hgo-003", "app": "Finder", "text": "Select report.txt and press Space to preview it", "label": "realtime"},
+    {"id": "hgo-004", "app": "Safari", "text": "打开 Docs 页面，再点里面的第一个链接", "label": "planner"}
   ]
 }
