@@ -80,8 +80,9 @@ export function Capsule() {
           <span className="cap-tag" title={tr("正在发给 Azure 上的 GPT-Live（设置里有完整说明）", "Being sent to GPT-Live on Azure (details in Settings)")}>{s.share.kind === "camera" ? tr("摄像头", "Camera") : tr("屏幕", "Screen")} → Azure</span>
         )}
         <span className="cap-tag mode" title={tr("操作方式（在设置里改）", "Act mode (change it in Settings)")}>{({ background: tr("后台", "Background"), drive: tr("前台", "Foreground"), dryRun: tr("演练", "Rehearse"), guide: tr("引导", "Guide") })[s.settings.skydiveActMode ?? "background"]}</span>
-        <button className="cap-btn" title={tr("麦克风", "Microphone")} onClick={() => void api.skydive("toggleMic")}><Icon name="mic" size={16} /></button>
-        <button className="cap-btn" title={tr("打开主窗口", "Open the main window")} onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
+        {/* Its state shows: the icon did not change when it was clicked, so it seemed to do nothing (owner, 2026-12-29). */}
+        <button className={`cap-btn ${s.live.micMuted ? "muted" : ""}`} title={s.live.micMuted ? tr("麦克风已静音：点一下恢复", "Microphone muted: click to unmute") : tr("麦克风开着：点一下静音", "Microphone on: click to mute")} onClick={() => void api.skydive("toggleMic")}><Icon name={s.live.micMuted ? "mic-off" : "mic"} size={16} /></button>
+        <button className="cap-btn" title={tr("打开 Azure Live 主窗口", "Show the Azure Live window")} onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
         <button className="cap-btn stop" title={tr(`停止 SkyLive（${s.settings.skydiveShortcut} 或 Esc）`, `Stop SkyLive (${s.settings.skydiveShortcut} or Esc)`)} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
       </div>
       {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} auto={Boolean(confirm.auto)} />}

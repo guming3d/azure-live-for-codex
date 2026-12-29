@@ -60,7 +60,7 @@ export function App() {
           const st = track?.getSettings();
           api.shareChanged({ kind, label, ...(st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {}) });
         },
-        onMicMuted: setMicMuted,
+        onMicMuted: (m) => { setMicMuted(m); api.liveMic(m); },
         onError: setToast,
       }),
     [],

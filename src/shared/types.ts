@@ -271,6 +271,8 @@ export interface AppState {
     withVideo: boolean;
     error: string | null;
     usageSeconds: number;
+    /** The microphone is muted in the call (the capsule shows it). */
+    micMuted: boolean;
   };
   share: ShareState;
   transcript: TranscriptEntry[];
@@ -309,6 +311,7 @@ export interface RendererApi {
   createSession(req: { sdp: string; model: string; withVideo: boolean }): Promise<CreateSessionResult>;
   liveEvent(sessionId: string, event: unknown): void;
   liveEnded(sessionId: string, reason: string): void;
+  liveMic(muted: boolean): void;
   shareChanged(share: ShareState): void;
   listCaptureSources(kind: "window" | "screen"): Promise<CaptureSource[]>;
   selectCaptureSource(id: string): Promise<void>;
@@ -357,6 +360,7 @@ export const IPC = {
   createSession: "live:createSession",
   liveEvent: "live:event",
   liveEnded: "live:ended",
+  liveMic: "live:mic",
   shareChanged: "live:shareChanged",
   listCaptureSources: "media:listSources",
   selectCaptureSource: "media:selectSource",

@@ -93,7 +93,7 @@ const state: AppState = {
   settings: { ...DEFAULT_SETTINGS },
   lang: "zh",
   codex: { status: "stopped", error: null, models: [], threadId: null, threadCwd: null },
-  live: { status: "idle", sessionId: null, model: null, withVideo: false, error: null, usageSeconds: 0 },
+  live: { status: "idle", sessionId: null, model: null, withVideo: false, error: null, usageSeconds: 0, micMuted: false },
   share: { kind: "none", label: null },
   transcript: [],
   task: null,
@@ -1396,6 +1396,8 @@ function uiCommand(cmd: UiCommand): void {
 }
 
 async function startSkydive(): Promise<void> {
+  // Started again right after a stop: let the stop finish tidying up first (it releases the desktop lease).
+  if (stopping) await stopping.catch(() => undefined);
   log("skydive.start", { active: skydive.state.active });
   if (skydive.state.active) return showCapsule();
   showCapsule();
@@ -1408,6 +1410,10 @@ async function startSkydive(): Promise<void> {
   if (st?.busy) return void (await skydive.start(model, effort));
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });
+  // SkyLive is its own thing, run from the capsule: the window gets out of the way so the whole screen it works on
+  // shows (owner, 2026-12-29, like Skydive). The README recordings (--alc-record) keep it, they film it.
+  // Hidden, not minimized: with Stage Manager a minimized window stays in the strip at the side (owner, 2026-12-29).
+  if (win && win.isVisible() && !app.commandLine.hasSwitch("alc-record")) setTimeout(() => { if (skydive.state.active && win && !win.isDestroyed()) { win.hide(); minimizedForSkyLive = true; } }, 1200);
   // Fast actions first: silent acting needs no Codex warm-up, and the first request can come within
   // seconds (the e2e run lost its first request to Codex while the ~10 s warm-up was still running).
   const warm = skydive.start(model, effort);
@@ -1437,19 +1443,40 @@ async function enableFastActions(): Promise<void> {
   }
 }
 
+/** A stop still tidying up (cancel the task, release the desktop, close what the executor opened). */
+let stopping: Promise<void> | null = null;
+/** A stop has been asked for: the call it ends must not stop SkyLive a second time. */
+let stopRequested = false;
+/** The window was hidden when SkyLive started: it comes back when SkyLive stops. */
+let minimizedForSkyLive = false;
+/** One automatic reconnect when the call drops while SkyLive is on. */
+let reconnectAt = 0;
+
 async function stopSkydive(source = "unknown"): Promise<void> {
   // Who stopped it: an unexplained stop in an e2e run could not be traced (Control+Space is also the input-source switch).
   log("skydive.stop", { phase: skydive.state.phase, source });
+  stopRequested = true;
   plannerStop = true;
   executor.post({ op: "stopnow" });
   hideOverlay();
   stopTakeoverWatch();
   stopAxWatch();
-  if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
-  await skydive.stop();
-  await closeExecutorApps().catch((e) => log("skydive.cleanup.error", String(e)));
-  uiCommand({ type: "endVoice" });
+  // What the user sees goes at once: the capsule and the call. The tidying up after took ~4 s and the capsule
+  // stayed on screen all that time, so the stop button seemed slow (owner, 2026-12-29).
   capsule?.hide();
+  uiCommand({ type: "endVoice" });
+  if (minimizedForSkyLive && win && !win.isDestroyed() && !win.isVisible()) win.show();
+  minimizedForSkyLive = false;
+  const t0 = Date.now();
+  const tidy = (async () => {
+    if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
+    await skydive.stop();
+    await closeExecutorApps().catch((e) => log("skydive.cleanup.error", String(e)));
+    log("skydive.stopped", { ms: Date.now() - t0 });
+  })().finally(() => { stopRequested = false; });
+  const pending: Promise<void> = tidy.finally(() => { if (stopping === pending) stopping = null; });
+  stopping = pending;
+  await tidy;
 }
 
 function showCapsule(): void {
@@ -1997,6 +2024,11 @@ function registerIpc(): void {
     pushState();
   });
 
+  ipcMain.on(IPC.liveMic, (e, muted: boolean) => {
+    if (!fromWin(e)) return;
+    state.live = { ...state.live, micMuted: Boolean(muted) };
+    pushState();
+  });
   ipcMain.on(IPC.liveEnded, (e, ended: string, reason: string) => {
     if (!fromWin(e)) return;
     // A hang-up with nothing left in the window ends whatever call the app still shows: its media was already gone,
@@ -2008,6 +2040,16 @@ function registerIpc(): void {
     if (hangUp) liveGen++; // a session still being created is not shown when it arrives
     if (hangUp || sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
     pushState();
+    // SkyLive and its call go together (owner, 2026-12-29: the call ended in the window and the capsule stayed, its
+    // buttons dead). Hung up by the user: SkyLive stops too. Dropped: one reconnect, then SkyLive stops.
+    if (!skydive.state.active || stopRequested || ["superseded", "restart", "app_quit"].includes(reason)) return;
+    if (reason === "user") { void stopSkydive("call-ended"); return; }
+    if (Date.now() - reconnectAt > 60_000) {
+      reconnectAt = Date.now();
+      log("skydive.reconnect", { reason });
+      skydive.acting(tr("语音断开了，正在重新连接…", "The voice call dropped; reconnecting…"));
+      uiCommand({ type: "startVoice", shareDesktop: true });
+    } else void stopSkydive(`call-dropped ${reason}`.slice(0, 40));
   });
 
   ipcMain.on(IPC.shareChanged, (e, share: ShareState) => {
@@ -2184,6 +2226,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("activate", () => {
     keepOnScreen(win);
     if (!win) createWindow();
+    else if (!win.isVisible()) win.show(); // hidden while SkyLive runs: the Dock icon brings it back
   });
 
   app.on("window-all-closed", () => app.quit());

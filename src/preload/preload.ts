@@ -15,6 +15,7 @@ const api: RendererApi = {
   createSession: (req) => ipcRenderer.invoke(IPC.createSession, req),
   liveEvent: (sessionId, event) => ipcRenderer.send(IPC.liveEvent, sessionId, event),
   liveEnded: (sessionId, reason) => ipcRenderer.send(IPC.liveEnded, sessionId, reason),
+  liveMic: (muted) => ipcRenderer.send(IPC.liveMic, muted),
   shareChanged: (share) => ipcRenderer.send(IPC.shareChanged, share),
   listCaptureSources: (kind) => ipcRenderer.invoke(IPC.listCaptureSources, kind),
   selectCaptureSource: (id) => ipcRenderer.invoke(IPC.selectCaptureSource, id),

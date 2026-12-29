@@ -10,6 +10,15 @@
   15 s cap in a real account (multi-007: 93–113 s, now 56–61 s).
 - The test suite ends its own app instance (SkyLive off, the call ended, the app on the test port quit): one was left
   running with its call open for 37 minutes.
+- Stop is immediate: the capsule and the call go at once; cancelling the task, releasing the desktop and closing what
+  the executor opened go on behind it (the capsule had stayed about 4 s). A start right after waits for that.
+- The capsule's mic button shows whether the microphone is muted (it changed nothing visible, so it seemed dead).
+- SkyLive and its call go together: hanging up in the window stops SkyLive; a dropped call reconnects once, then
+  SkyLive stops (the capsule had stayed with no call behind it).
+
+### Changed
+- Starting SkyLive hides the main window (not minimized: with Stage Manager that kept it in the strip), so the whole
+  screen it works on shows; the capsule's window button or the Dock icon brings it back, and stopping SkyLive does too.
 
 ### Changed
 - The planner works across two apps in one pass: it reads first (mail, notes, calendar, files) without switching,
