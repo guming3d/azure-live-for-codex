@@ -2,7 +2,6 @@
   docs/images/architecture.svg / .en.svg — the overview: modules and every model (both languages: the README shows it)
   docs/images/scene-*.svg / .en.svg — one complete diagram per scene A–F, every branch (the README opens each one)
   docs/images/routing.svg       — five routes with example sentences; dots move at each route's real speed
-  docs/images/how-it-works.svg / .en.svg — the README's diagram, both languages (scripts/diagrams/how-it-works.py)
 
 Every model the app calls is drawn where it is used (owner, 2026-12-28: gpt-realtime and the decision model were missing).
 
@@ -701,6 +700,3 @@ LANG = "zh"
 routing()
 if OVERFLOW:
     print("TEXT TOO WIDE:\n  " + "\n  ".join(OVERFLOW))
-# The README's diagram, both languages (its own layout, no animation).
-import runpy  # noqa: E402
-runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagrams", "how-it-works.py"), run_name="__main__")

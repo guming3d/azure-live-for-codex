@@ -32,7 +32,7 @@
 
 ![你说一句话，应用走哪条路](images/routing.svg)
 
-> 两张图是带动画的 SVG（数据包沿连线流动；路线图里的小光点按各条路线的真实速度在跑）。系统开启“减少动态效果”时动画自动关闭。图由 `python3 -I scripts/make-diagrams.py` 生成（同时生成 README 的中英文两张图），改完用 `rsvg-convert` 转成 PNG 看一遍。
+> 两张图是带动画的 SVG（数据包沿连线流动；路线图里的小光点按各条路线的真实速度在跑）。系统开启“减少动态效果”时动画自动关闭。图由 `python3 -I scripts/make-diagrams.py` 生成（总览图和 5 个场景图都有中英文两版，README 里用的就是它们），改完用 `rsvg-convert` 转成 PNG 看一遍。
 
 | 情况 | 应用的处理 | 代码位置 |
 |---|---|---|

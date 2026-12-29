@@ -91,19 +91,9 @@ The app speaks Chinese or English (Settings → General → App language; "Syste
 
 Four act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse), **Foreground**, **Rehearse** (only says what it would do), **Guide** (marks on screen where to click, never clicks for you).
 
-## Where a sentence goes
-
-![Where a sentence goes: GPT-Live answers directly, Skydive finishes it in the app, Codex does the heavy work](docs/images/how-it-works.en.svg)
-
-At the core of Skydive is a **planner loop** (`src/main/planner`):
-
-- **Look**: each turn, the planner model (default `gpt-6.1-terra`) gets a screenshot of the window, the numbered UI elements (`#3 button "New Note"`), the text on screen and the menu commands.
-- **Act as it writes**: the model writes one command per line, and each line runs as soon as it is written; once the UI settles it looks at the result, until the task is done. Before it says "done", it must see the evidence in a screenshot or a returned result.
-- **Shortcut actions**: common actions in Calendar, Notes, Mail, Finder and Excel (filling many cells at once) run in one step through vetted AppleScript, only inside your home folder, never deleting, never sending.
-- **Done check**: before a "done" is believed, it is checked against the task, every line that ran, its result and what is on screen. A **decision model** answers first (TypeSafe's `jev-latest`, about 0.3 s, only how likely it is done); when it is unsure, or says not done, the planner model looks again with a fresh screenshot and names what is missing (an event only put on the to-do list, a row of cells left out), and the planner goes back and does it. Without a decision model key, the planner model checks alone.
-- **Safety gate**: every line is checked before it runs; risky buttons and shortcuts ask you first, and password fields are never typed into.
-
 ## Architecture
+
+It answers right away when it can; work in an app is done there and checked before it says "done"; heavy work goes to Codex on your Mac; anything that can't be undone asks you first.
 
 ![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
 
