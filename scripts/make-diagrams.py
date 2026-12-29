@@ -376,17 +376,16 @@ OVERVIEW = {
 
 def overview(lang):
     T = OVERVIEW[lang]
-    g = Svg(1200, 700, T["title"], T["desc"])
+    tt = (lambda zh, en: zh if lang == "zh" else en)
+    g = Svg(1200, 1000, T["title"], T["desc"])
     header(g, T["h1"], T["sub"])
     node(g, 40, 120, 200, 130, T["you"], T["you_l"], OR, ORS, icon="chat")
     node(g, 40, 470, 200, 120, T["apps"], T["apps_l"], OR, ORS, icon="cursor")
-    # the app
     g.card(290, 100, 470, 520, "Azure Live for Codex", "gaz", "chip")
     node(g, 312, 160, 205, 96, T["call"], T["call_l"], AZ, AZS, icon="mic")
     node(g, 533, 160, 205, 96, T["hub"], T["hub_l"], AZ, AZS, icon="list")
     node(g, 312, 290, 426, 120, T["sky"], T["sky_l"], SK, SKS, icon="cursor")
     node(g, 312, 444, 426, 110, T["helper"], T["helper_l"], SK, SKS, icon="bolt")
-    # models
     g.card(810, 100, 350, 300, T["azure"], "gaz", "cloud")
     for i, ((m, d), c, soft) in enumerate([(T["m_live"], AZ, AZS), (T["m_plan"], SK, SKS), (T["m_rt"], MUTED, GRS)]):
         y = 158 + i * 78
@@ -396,22 +395,50 @@ def overview(lang):
     g.card(810, 414, 350, 100, T["ts"], "gts", "shield")
     g.p.append(f'<rect x="830" y="458" width="310" height="44" rx="12" fill="{TSS}" stroke="{TS}" stroke-opacity="0.45"/>')
     g.text(846, 485, f"{T['m_jev'][0]} · {T['m_jev'][1]}", 13, TS, 700)
-    g.card(810, 528, 350, 92, T["codex"], "gcx", "terminal")
+    g.card(810, 528, 350, 140, T["codex"], "gcx", "terminal")
     g.p.append(f'<rect x="830" y="572" width="310" height="38" rx="12" fill="{CXS}" stroke="{CX}" stroke-opacity="0.45"/>')
     g.text(846, 596, f"{T['m_cx'][0]} · {T['m_cx'][1]}", 13, CX, 700)
+    g.p.append(f'<rect x="830" y="618" width="310" height="38" rx="12" fill="#ffffff" stroke="{CX}" stroke-opacity="0.45" stroke-dasharray="4 4"/>')
+    g.text(846, 642, tt("Computer Use · 最后兜底：要操作界面时", "Computer Use · last resort: only for an app"), 12.5, CX, 700)
     # links
     arrow(g, "M240,200 H312", OR)
-    arrow(g, "M760,200 H830", AZ)  # call ↔ live (drawn through the hub column for clarity)
+    arrow(g, "M760,190 H830", AZ)
     arrow(g, "M625,256 V290", SK)
     arrow(g, "M738,330 H830 V270", SK)
     arrow(g, "M738,380 H790 V480 H830", TS)
     arrow(g, "M738,400 H800 V588 H830", CX)
+    arrow(g, "M738,236 H780 V598 H830", CX, dashed=True)
+    arrow(g, "M525,410 V444", SK)
     arrow(g, "M525,554 V600 H140 V590", SK)
-    arrow(g, "M738,360 H770 V350 H830", MUTED, dashed=True)
-    # scene index
+    arrow(g, "M738,360 H765 V350 H830", MUTED, dashed=True)
+    arrow(g, "M985,610 V618", CX)
+    # decision points, numbered where they are decided
+    for n, (x, y, c) in enumerate([(1118, 176, AZ), (712, 314, OR), (1118, 254, SK), (1118, 480, TS), (712, 182, OR), (790, 518, CX), (1118, 637, CX)], 1):
+        g.badge(x, y, str(n), c)
+    rows = [
+        (AZ, tt("gpt-live-1.2", "gpt-live-1.2"), tt("自己回答，还是委托出去（没开 Skydive 时委托给 Codex）", "answer itself, or delegate (outside Skydive: to Codex)")),
+        (OR, tt("应用，不用模型", "the app, no model"), tt("是不是即时指令（“打开 X”“下一页”）；是就直接做", "an instant command (\"open X\", \"next slide\")? then done at once")),
+        (SK, "gpt-6.1-terra", tt("看截图写下一行（操作助手执行）、直接回答，或写 handoff", "the next line from the screenshot (the Operator runs it), an answer, or handoff")),
+        (TS, tt("jev-latest → terra", "jev-latest → terra"), tt("做完了没有：决策模型先判断，拿不准或没做完由 terra 说缺什么", "is it done: the decision model first, terra when unsure or not done")),
+        (OR, tt("应用的检查", "the app's checks"), tt("请求和每一行：撤不回的（发送、删除、付款、登录）先问你", "the request and every line: what can't be undone asks you first")),
+        (CX, tt("terra / 应用", "terra / the app"), tt("交给 Codex：handoff、12 轮或 110 秒、出错、你说“交给后台”", "to Codex: handoff, 12 turns or 110 s, an error, \"in the background\"")),
+        (CX, tt("Codex 自己的模型", "Codex's own model"), tt("用 Computer Use 操作界面，还是用自己的文件和命令工具", "Computer Use for an app, or its own file and shell tools")),
+    ]
+    y0 = 700
+    g.p.append(f'<g filter="url(#sh)"><rect x="40" y="{y0}" width="1120" height="{52 + 28 * len(rows)}" rx="14" fill="#ffffff"/></g>')
+    g.text(60, y0 + 30, tt("决策点：谁决定、决定什么", "Decision points: who decides what"), 15, INK, 800)
+    for i, (c, who, what) in enumerate(rows):
+        yy = y0 + 60 + 28 * i
+        g.p.append(f'<circle cx="72" cy="{yy - 5}" r="10" fill="{c}"/>')
+        g.text(72, yy - 1, str(i + 1), 11, "#ffffff", 700, "middle")
+        g.text(94, yy, who, 13, c, 800)
+        g.text(270, yy, what, 13, SOFT)
+        fits(what, 13, 870, "overview")
+    ys = y0 + 52 + 28 * len(rows) + 24
     x = 40
     for i, sc in enumerate(T["scenes"]):
-        x = g.chip(x, 646, sc, [AZ, SK, OR, CX, MUTED][i], [AZS, SKS, ORS, CXS, GRS][i], 13) + 10
+        x = g.chip(x, ys, sc, [AZ, SK, OR, CX, MUTED][i], [AZS, SKS, ORS, CXS, GRS][i], 13) + 10
+    fit(g, ys + 60)
     g.save(T["out"])
 
 
@@ -428,7 +455,8 @@ def out(name):
 
 def chain(g, y, cells):
     """The model chain on top of every scene: who receives it → who decides → who does it → who checks → who tells you."""
-    w = (1120 - 4 * 26) / 5
+    n = len(cells)
+    w = (1120 - (n - 1) * 26) / n
     for i, (role, who, detail, c) in enumerate(cells):
         x = 40 + i * (w + 26)
         soft = {AZ: AZS, CX: CXS, SK: SKS, OR: ORS, TS: TSS, MUTED: GRS}[c]
@@ -438,12 +466,14 @@ def chain(g, y, cells):
         g.text(x + 12, y + 63, detail, 11.5, SOFT)
         fits(who, 14, w - 22, "chain")
         fits(detail, 11.5, w - 22, "chain")
-        if i < 4:
+        if i < n - 1:
             g.text(x + w + 6, y + 45, "→", 16, MUTED, 700)
     return y + 100
 
 
 ROLES = lambda: [t("① 谁先收到", "① Receives it"), t("② 谁判断", "② Decides"), t("③ 谁执行", "③ Does it"), t("④ 谁检查", "④ Checks"), t("⑤ 谁告诉你", "⑤ Tells you")]
+# Skydive: the planner plans, the Operator does it (owner, 2026-12-29: "terra does it" was wrong).
+ROLES6 = lambda: [t("① 谁先收到", "① Receives it"), t("② 谁分流", "② Sorts it"), t("③ 谁计划", "③ Plans"), t("④ 谁执行", "④ Does it"), t("⑤ 谁检查", "⑤ Checks"), t("⑥ 谁告诉你", "⑥ Tells you")]
 
 
 def scene_ask():
@@ -499,17 +529,20 @@ def scene_act():
     r = ROLES()
     g = Svg(1200, 1200, t("场景 2：在应用里做事", "Scene 2: act in an app"), t("gpt-live 转文字，应用接过整句；即时指令直接做，其余由 gpt-6.1-terra 一行一行做，jev-latest 检查，gpt-live 告诉你。", "gpt-live transcribes, the app takes the sentence; instant commands run directly, the rest gpt-6.1-terra does line by line, jev-latest checks, gpt-live tells you."))
     header(g, t("2. 在应用里做事：Skydive", "2. Act in an app: Skydive"), t("一个应用里的事，或先读一个应用、再在另一个应用里做；撤不回的那一步见场景 3", "Work in one app, or read one app and act in another; the step that can't be undone is scene 3"))
+    r = ROLES6()
     y = chain(g, 100, [
-        (r[0], "gpt-live-1.2", t("把你的话转成文字", "turns your words into text"), AZ),
-        (r[1], t("应用（不用模型）", "the app (no model)"), t("即时指令？否则进规划循环", "instant command, or the loop"), OR),
-        (r[2], "gpt-6.1-terra", t("看截图写一行 → 操作助手执行", "one line per look, then runs"), SK),
-        (r[3], "jev-latest", t("拿不准 / 没做完：terra 再看", "unsure: terra looks again"), TS),
-        (r[4], "gpt-live-1.2", t("用一句话说结果；胶囊显示", "one sentence; the capsule"), AZ)])
+        (r[0], "gpt-live-1.2", t("把话转成文字", "words to text"), AZ),
+        (r[1], t("应用，不用模型", "the app, no model"), t("只看是不是固定说法", "a fixed phrase?"), OR),
+        (r[2], "gpt-6.1-terra", t("写下几行，或回答", "next lines / answer"), SK),
+        (r[3], t("操作助手", "the Operator"), t("alc-input 调系统接口", "alc-input, macOS APIs"), SK),
+        (r[4], "jev-latest → terra", t("做完了吗", "is it done?"), TS),
+        (r[5], "gpt-live-1.2", t("一句话说结果", "one sentence"), AZ)])
     node(g, 40, y, 200, 140, t("你的请求", "Your request"), [t("说：“明天 11 点和 Sam", "say: \"Coffee with Sam"), t("喝咖啡，加到日历”", "at 11 tomorrow\""), t("或在胶囊里打字", "or type in the capsule")], OR, ORS, icon="chat")
     node(g, 280, y, 230, 140, t("gpt-live 转文字", "gpt-live transcribes"), [t("你说完一句，应用就接过", "the app takes the sentence"), t("不等 Live 委托", "without waiting for Live"), t("（打字跳过这一步）", "(typing skips this)")], AZ, AZS, model="gpt-live-1.2", icon="chat")
     node(g, 550, y, 230, 140, t("即时指令？", "Instant command?"), [t("“打开 X”“下一页”", "\"open X\", \"next slide\""), t("“放大”“撤销”", "\"zoom in\", \"undo\""), t("是：直接做，约 0.3 秒", "yes: ~0.3 s, done")], OR, ORS, model=t("不用模型", "no model"), icon="bolt")
     arrow(g, f"M240,{y + 70} H280", OR)
     arrow(g, f"M510,{y + 70} H550", AZ)
+    node(g, 820, y, 340, 140, t("一句话怎么变成操作", "How a sentence becomes an action"), [t("terra 写：press #3", "terra writes: press #3"), t("应用解析、过安全关：{\"press\":\"New Note\"}", "the app parses, gates: {\"press\":\"New Note\"}"), t("操作助手：辅助功能“按下”那个按钮", "the Operator: AXPress on that button"), t("不是先写好整个计划：边看边写", "no plan up front: it writes as it looks")], SK, SKS, icon="list")
     y2 = y + 180
     g.card(40, y2, 1120, 330, t("规划循环（不是即时指令时）", "The planner loop (when it is not an instant command)"), "gsk", "cursor")
     xs = [60, 280, 500, 720, 940]
@@ -568,12 +601,14 @@ def scene_risky():
     r = ROLES()
     g = Svg(1200, 1000, t("场景 3：撤不回的事", "Scene 3: what can't be undone"), t("发送、删除、付款、登录：照样做到最后一步，停下在胶囊上问你。", "Send, delete, pay, log in: it goes as far as the last step and asks you on the capsule."))
     header(g, t("3. 撤不回的事：做到最后一步，先问你", "3. What can't be undone: up to the last step, then it asks"), t("发邮件、删文件、买东西、登录：前面的步骤照样做，撤不回的那一步停下来，在胶囊上等你一句话", "Sending, deleting, buying, logging in: the steps before run as usual; the one that can't be undone waits for your word"))
+    r = ROLES6()
     y = chain(g, 100, [
-        (r[0], "gpt-live-1.2", t("把你的话转成文字", "turns your words into text"), AZ),
-        (r[1], t("应用（请求级）", "the app (request)"), t("请求里有发送 / 删除 / 付款？", "send / delete / pay in it?"), OR),
-        (r[2], "gpt-6.1-terra / Codex", t("做到最后一步之前", "all but the last step"), SK),
-        (r[3], t("安全关 → 你", "the gate → you"), t("胶囊上“执行 / 取消”", "\"Run / Cancel\" on screen"), OR),
-        (r[4], "gpt-live-1.2", t("说出做了什么 / 没做什么", "says what was / wasn't done"), AZ)])
+        (r[0], "gpt-live-1.2", t("把话转成文字", "words to text"), AZ),
+        (r[1], t("应用（请求级）", "the app (request)"), t("有发送 / 删除 / 付款？", "send / delete / pay?"), OR),
+        (r[2], "gpt-6.1-terra", t("写到最后一步之前", "all but the last step"), SK),
+        (r[3], t("操作助手 / Codex", "Operator / Codex"), t("最后一步先停下", "stops at the last step"), SK),
+        (r[4], t("安全关 → 你", "the gate → you"), t("胶囊上“执行 / 取消”", "\"Run / Cancel\""), OR),
+        (r[5], "gpt-live-1.2", t("说做了什么", "says what was done"), AZ)])
     node(g, 40, y, 230, 150, t("你的请求", "Your request"), [t("“回复 Bob 并发出去”", "\"Reply to Bob and send it\""), t("“删掉这个文件”", "\"Delete this file\""), t("“买蓝色杯子”", "\"Buy the blue mug\"")], OR, ORS, icon="chat")
     node(g, 310, y, 250, 150, t("前面的步骤照常做", "The steps before run"), [t("规划循环（场景 2）", "the planner loop (scene 2)"), t("或交给 Codex（场景 4）", "or Codex (scene 4)"), t("写好回复、选中文件", "reply written, file picked")], SK, SKS, model="gpt-6.1-terra", icon="cursor")
     node(g, 600, y, 270, 150, t("撤不回的那一步", "The last step"), [t("按 Send / 发送 按钮", "pressing Send"), t("cmd+delete、cmd+return", "cmd+delete, cmd+return"), t("购买、提交、登录", "buy, submit, log in")], OR, ORS, icon="shield")
