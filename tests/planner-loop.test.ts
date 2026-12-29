@@ -312,6 +312,47 @@ describe("done check (checker.ts)", () => {
     expect(r.text).toContain("李四 is missing");
   });
 
+  it("a long folder listing reaches the planner whole (the photos after 60 long names were cut at 600)", async () => {
+    const seen: string[] = [];
+    const turns = ['script {"do":"finder.list","path":"~/Downloads"}', 'done "listed"'];
+    let i = 0;
+    const stream: Stream = async (t, onDelta) => { seen.push(t.text); onDelta(turns[Math.min(i++, turns.length - 1)]!); return { usage: { input: 1, output: 1, cached: 0 }, firstMs: 1, ms: 1 }; };
+    const names = Array.from({ length: 60 }, (_, k) => `聊天记录_20261223_101559_${k}.zip`);
+    const out = `63 items: 63 files, 0 folders\n${names.join("\n")}\nphoto-1.jpg\nphoto-2.jpg\nphoto-3.png`;
+    const t = deps([], { stream, script: async () => ({ ok: true, out }) });
+    await runPlanner("Put all the photos from Downloads into a new folder called Photos on the Desktop", t.d);
+    expect(out.length).toBeGreaterThan(600);
+    expect(seen[1]).toContain("photo-3.png");
+  });
+
+  it("at the turn limit it looks once more: a confirmed check makes it done, not a hand-off", async () => {
+    const c = checker(['{"done": true}']);
+    const t = deps(["press #1"], { check: c.check });
+    t.d.list = async () => ({ app: "Notes", pid: 42, window: `Notes ${t.acts.length}`, elements: ELS }); // settles quickly
+    const r = await runPlanner("Move the three photos", t.d);
+    expect(c.calls()).toBe(1);
+    expect(c.seen[0]).toContain("ran out of turns or time");
+    expect(r.status).toBe("done");
+    expect(r.turns).toBe(12);
+  }, 30000);
+
+  it("at the limit a check that is not done keeps the limit (it goes on to Codex)", async () => {
+    const c = checker(['{"done": false, "missing": "two photos are still in Downloads"}']);
+    const t = deps(["press #1"], { check: c.check });
+    t.d.list = async () => ({ app: "Notes", pid: 42, window: `Notes ${t.acts.length}`, elements: ELS });
+    const r = await runPlanner("Move the three photos", t.d);
+    expect(c.calls()).toBe(1);
+    expect(r.status).toBe("limit");
+  }, 30000);
+
+  it("at the limit with nothing run, no check is made", async () => {
+    const c = checker(['{"done": true}']);
+    const t = deps(['say "still looking"'], { check: c.check });
+    const r = await runPlanner("Wait for it", t.d);
+    expect(c.calls()).toBe(0);
+    expect(r.status).not.toBe("done");
+  });
+
   it("no verdict (an error, or a reply that is no JSON) leaves the claim standing", async () => {
     const c = checker(["I think so"]);
     const t = deps(['press #1\ndone "made"', 'done "Made it"'], { check: c.check });

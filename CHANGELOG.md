@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.10.2 (2026-12-29)
+
+### Fixed
+- A read action's result (a folder listing, mail, notes) reaches the planner up to 4,000 characters instead of 600: in a
+  full Downloads (61 items with long names) the photos were cut off and the planner guessed a name ("beach.png").
+- At the turn or time limit the planner looks once more and runs the done check; a confirmed check is done, not a
+  hand-off. finder-005 had moved all three photos, hit the limit, and Codex then said nothing was moved. The look
+  starts 12 s before the limit, so the app's 125 s cap no longer cuts it off.
+- The planner hands off only for code, the terminal or long work; moving, copying or renaming a few files is its own
+  Finder actions (it had handed "move the photos" to Codex, which then moved nothing).
+
 ## 0.2.10.1 (2026-12-29)
 
 ### Changed

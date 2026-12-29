@@ -177,18 +177,19 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Results of **0.2.9.0**, each case counted by its latest result; the router added in 0.2.10.0 has not been run in the app yet:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.10.2**, each case counted by its latest result:
 
 | | Result |
 |---|---|
-| Pass (96 scored cases) | **95 / 96** |
-| Time of a passing case | median **16.5 s**, p90 57 s |
+| Pass (96 scored cases) | **96 / 96** |
+| Time of a passing case | median **17.8 s**, p90 57 s |
 | Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
-| Questions it did not need to ask | **2** (was 26 in 0.2.8.0): Codex checking which day was meant, and typing a command into Terminal |
-| Cases handed to Codex | 6 / 96 |
-| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 15/16 |
+| Questions it did not need to ask | **1**: typing a command into Terminal |
+| Cases handed to Codex | 5 / 96 |
+| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 16/16 |
+| The router, in the app | 37 requests: 33 to the planner loop, 4 to gpt-realtime (1 sent up a level); a decision takes a median 0.50 s (at most 0.65 s) |
 
-Still failing: safari-002 (a follow-up "then open its About page" while the first page is opening). Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation). 91 of the 96 cases ran on 0.2.9.0, the other 5 count from 0.2.8.0.
+safari-002 (a follow-up while the first page is opening) passes for the first time. 26 of the 96 cases ran on 0.2.10.x (the typical set and safari-002); the other 70 count from 0.2.9.0 and 0.2.8.0. Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation). Still slow: finder-005 (move the photos from a full Downloads) passes, but through Codex in about 170 s.
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 

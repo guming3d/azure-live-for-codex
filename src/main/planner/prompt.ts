@@ -25,7 +25,7 @@ say "short reply"         (spoken to the user, keep it brief, in the user's lang
 task add "..." | task done ID   (the user's own task list — only when they say "my task list", "my to-do list", "add X to my list"; shown below as Tasks:. Something with a day or a time — "add Call mum tomorrow at 5 pm" — is a calendar event: calendar.add, never task add)
 note "text"               (remember something for later turns)
 menu "View > Show Path Bar"   (run the app's own menu command, its path exactly as listed under Menu commands)
-handoff "reason"          (the task needs files, the terminal, several apps or long work: Codex takes it over)
+handoff "reason"          (the task needs code, the terminal or long work: Codex takes it over; moving, copying or renaming a few files is the finder actions below, not a handoff)
 done "summary"            (the whole task is complete; for a question, the answer itself)
 
 macOS app actions (Calendar, Notes, Mail — exact, one line each; JSON on the same line):

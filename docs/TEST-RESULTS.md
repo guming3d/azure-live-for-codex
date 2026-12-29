@@ -240,19 +240,41 @@ Still failing: safari-002. Slower than round 5 at times: the planner model's fir
 The suite's own reset is ~2 min per case, so the full 99 takes 3+ hours; after a change only the typical set runs
 (`scripts/macos-suite/typical.txt`).
 
-## Standing — 0.2.9.0, each case by its latest result (2026-12-29)
+## Round 7 — 0.2.10.x, the router (2026-12-29)
 
-Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
-set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 91 of the 96 ran on 0.2.9.0. The
-README shows this table.
+The typical set (`scripts/macos-suite/typical.txt`, 26 cases) and safari-002, on 0.2.10.0–0.2.10.2. The run was paused
+once while the owner used the Mac; the rest ran on 0.2.10.1 and finder-005 again on 0.2.10.2.
 
 | | |
 |---|---|
-| Pass (96 scored) | **95/96** |
-| Median time of a pass | 16.5 s (p90 57 s) |
+| Typical set + safari-002 | all pass by their latest result (finder-012 is set apart and not scored) |
+| safari-002 | passes for the first time |
+| The router | 37 requests: planner 33, gpt-realtime 4 (1 escalated to the planner); median 0.50 s, at most 0.65 s; every decision by the decision model |
+| finder-005 | failed twice, then passed twice through Codex (163 s, 172 s) |
+
+What finder-005 showed, and what changed (0.2.10.2):
+
+| Seen | Change |
+|---|---|
+| A folder listing was cut at 600 characters; with 61 long names in the real Downloads the photos were cut off and the planner moved a file that does not exist ("beach.png") | a read action's result goes to the planner up to 4,000 characters (unit test: fails at 600) |
+| The planner moved all three photos, ran into the limit without writing done, Codex then said nothing was moved | at the limit the planner looks once more and runs the done check; the look starts 12 s early so the 125 s cap does not cut it off. **Not yet seen firing in the app**: in the last two runs it was skipped, cause still open |
+| The planner handed "move the photos" to Codex ("the task needs files") | the prompt hands off only code, the terminal and long work |
+| After reinstalling, macOS asked again for the Downloads folder; nobody answered, every script timed out | allowed; a reinstall can ask again |
+| The suite's cleanup had moved 14 of the owner's screenshots and 6 other files of theirs into quarantine | all put back; screenshots and what they put in the Trash are no longer touched |
+
+## Standing — 0.2.10.2, each case by its latest result (2026-12-29)
+
+Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
+set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 26 of the 96 ran on 0.2.10.x, the
+other 70 on 0.2.9.0 and 0.2.8.0. The README shows this table.
+
+| | |
+|---|---|
+| Pass (96 scored) | **96/96** |
+| Median time of a pass | 17.8 s (p90 57 s) |
 | Confirm cases | 14/14 |
-| Went to Codex | 6/96 |
-| Over-asks | 2, in 2 cases |
+| Went to Codex | 5/96 (editor-004, finder-005, mail-002, safari-008, settings-007) |
+| Over-asks | 1 (multi-011, typing a command into Terminal) |
 
 By app: mail 15/15, multi 10/10, settings 9/9, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1, editor 10/10,
-Safari 15/16 (safari-002).
+Safari 16/16.

@@ -49,6 +49,9 @@ const READ_ONLY_ACTIONS = new Set(["calendar.find", "notes.find", "notes.read", 
 /** The done check may send the planner back this many times; a third done stands, marked as not confirmed. */
 const MAX_CHECK_REJECTS = 2;
 const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
+/** Time kept for the last look at the time limit: a Finder list alone takes up to 7 s, and the app's 125 s cap cut the
+ *  check off when it started at 121 s (finder-005, 2026-12-29). */
+const LIMIT_CHECK_MS = 12_000;
 // Act or wait (freefall's settle.py, local judge): after acting, poll the window until it is still — the same
 // list for QUIET_MS, no busy / progress indicator — at most REACT_MS for a first reaction plus EXTRA_MS.
 const QUIET_MS = 300;
@@ -99,11 +102,28 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     d.log("planner.end", { status, turns, ms: r.ms, lines, input: usage.input, output: usage.output, cached: usage.cached });
     return r;
   };
+  // At the limit, look once more before giving up: the work is often done but "done" was never written (finder-005,
+  // 2026-12-29: all three photos moved, then the limit, then Codex reported nothing done). Only a confirmed check
+  // turns the limit into done; otherwise it goes on to Codex as before.
+  const atLimit = async (text: string, turns: number): Promise<PlannerResult> => {
+    if (d.check && ran > 0 && !d.stopped()) {
+      const now = await d.list().catch(() => null);
+      if (now) {
+        const nowShot = await d.shot(now.pid).catch(() => null);
+        const texts = [...(now.texts ?? []).map((t) => t.text), ...now.elements.slice(0, 80).map((e) => e.name)];
+        const c = await checkTiered({ task, claim: "(the planner ran out of turns or time without saying done; judge only from what ran and what shows)", actions: history.filter((h) => !h.startsWith("(")), app: now.app, window: now.window, texts, image: nowShot?.jpeg ?? null }, d.check, d.decide).catch(() => null);
+        if (c?.usage) { usage.input += c.usage.input; usage.output += c.usage.output; usage.cached += c.usage.cached; }
+        d.log("planner.check", { turn: turns, atLimit: true, by: c?.by ?? null, p: c?.p ?? null, done: c?.verdict?.done ?? null, missing: c?.verdict?.missing ?? "", ms: c?.ms ?? null, error: c?.error });
+        if (c?.verdict?.done) return end("done", tr("做完了（到上限时检查确认）", "Done (confirmed by the check at the limit)"), turns);
+      }
+    }
+    return end("limit", text, turns);
+  };
 
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const linesBefore = lines;
     if (d.stopped()) return end("stopped", "", turn - 1);
-    if (Date.now() - t0 > MAX_MS) return end("limit", tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
+    if (Date.now() - t0 > MAX_MS - (d.check ? LIMIT_CHECK_MS : 0)) return atLimit(tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
     const tList = Date.now();
     const list = await d.list();
     if (!list) return end("failed", tr("读不到当前应用", "Could not read the app in use"), turn - 1);
@@ -213,7 +233,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       if (why !== "still") d.log("planner.settle", { turn, why });
     }
   }
-  return end("limit", tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS);
+  return atLimit(tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS);
 }
 
 type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; final?: { status: PlannerResult["status"]; text: string } };
@@ -281,7 +301,10 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
       const sc = scriptFor(a as AppleAction, d.home ?? "/");
       if ("error" in sc) return { ok: false, note: `rejected: ${sc.error}`, stop: false };
       const r = await d.script(sc.lines);
-      return r.ok ? { ok: true, note: `ok${r.out ? `: ${r.out.slice(0, 600)}` : ""}`, acted: !READ_ONLY_ACTIONS.has((a as AppleAction).do) } : { ok: false, note: `failed: ${(r.error ?? "").slice(0, 200)}`, stop: true };
+      // A read (a folder listing, mail, notes) is what the planner works from: cut at 600 it lost the photos in a full
+      // Downloads (61 items with long names) and the planner guessed "beach.png" (finder-005, 2026-12-29).
+      const cap = READ_ONLY_ACTIONS.has((a as AppleAction).do) ? 4000 : 600;
+      return r.ok ? { ok: true, note: `ok${r.out ? `: ${r.out.slice(0, cap)}` : ""}`, acted: !READ_ONLY_ACTIONS.has((a as AppleAction).do) } : { ok: false, note: `failed: ${(r.error ?? "").slice(0, 200)}`, stop: true };
     }
     case "task": {
       if (!d.tasks) return { ok: false, note: "no task list here", stop: false };
