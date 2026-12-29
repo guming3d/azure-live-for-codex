@@ -72,7 +72,7 @@ const ROLE: Record<string, string> = {
 export const roleName = (r: string) => ROLE[r] ?? r.replace(/^AX/, "").toLowerCase();
 
 /** One element as our helper lists it (screen points). */
-export interface AxElement { name: string; role: string; x: number; y: number; w: number; h: number; secure?: boolean; value?: string; enabled?: boolean; layer?: string }
+export interface AxElement { id?: string; name: string; role: string; x: number; y: number; w: number; h: number; secure?: boolean; value?: string; enabled?: boolean; layer?: string; editable?: boolean; patterns?: string[]; arithmetic?: boolean }
 /** The screenshot: its pixel size and the window frame it shows, in screen points. */
 export interface Shot { w: number; h: number; x: number; y: number; sw: number; sh: number; jpeg: string }
 
@@ -99,6 +99,7 @@ export function elementTable(els: AxElement[], shot: Shot | null, table: string,
     if (e.value && e.value !== name) line += " = " + quote(e.value.slice(0, 60));
     if (e.secure) line += " (password)";
     if (e.enabled === false) line += " (disabled)";
+    if (e.patterns) line += ` [${[...e.patterns, ...(e.editable ? ["editable"] : [])].join(", ")}]`;
     if (e.layer) line += ` (in open ${e.layer})`;
     lines.push(`${line} @${cx},${cy}`);
   }

@@ -12,13 +12,15 @@ import { tr } from "../../shared/i18n";
 /** One step for the helper (the app's Step type). */
 export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number } | { menu: string };
 
-export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[]; menus?: { path: string; shortcut?: string }[] }
+export interface PlannerList { app: string; pid: number; window: string; snapshot?: number; skipped?: number; foreground?: boolean; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[]; menus?: { path: string; shortcut?: string }[] }
 export interface PlannerDeps {
   instructions?: string;
   signal?: AbortSignal;
   preview?: (command: Command, element: AxElement | undefined, description: string) => void;
   confirmStep?: (command: Command, element: AxElement | undefined) => boolean;
+  describeStep?: (command: Command, element: AxElement | undefined, description: string) => string;
   explicitHandoffOnly?: boolean;
+  stopOnRejection?: boolean;
   office?: (json: string) => Promise<{ ok: boolean; error?: string }>;
   mode: () => ActMode;
   list: () => Promise<PlannerList | null>;
@@ -148,7 +150,11 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         }
         const p = queue.shift()!;
         lines++;
-        if ("rejected" in p) { history.push(`${p.raw} → rejected: ${p.reason}`); continue; }
+        if ("rejected" in p) {
+          if (d.stopOnRejection) { finished = { status: "failed", text: p.reason }; break; }
+          history.push(`${p.raw} → rejected: ${p.reason}`);
+          continue;
+        }
         if (d.stopped()) { ctrl.abort(); finished = { status: "stopped", text: "" }; break; }
         const out = await runCommand(p, list, table.byNumber, shot, d, { risky, sleep });
         history.push(`${p.raw} → ${out.note}`);
@@ -160,8 +166,9 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
           finished = out.final;
           break;
         }
+        if (!out.ok && d.stopOnRejection) { finished = { status: "failed", text: out.note }; break; }
         if (out.acted) { acted = true; verifyDone = false; if (p.verb !== "script") actedUi = true; }
-        if (out.changesScreen) { changed = true; break; } // a big change: stop this turn, look again
+        if (out.changesScreen || (out.acted && list.snapshot !== undefined)) { changed = true; break; } // a native snapshot is single-use
         if (!out.ok && out.stop) break;
       }
       // The rest of this turn's text is not run, but the stream is let finish (≤ 2 s) so its token usage is known —
@@ -182,6 +189,8 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end(d.explicitHandoffOnly ? "failed" : "handoff", tr("规划没有给出能执行的步骤", "The planner gave no step that could run"), turn);
     }
     if (actedUi || changed) {
+      // The Windows helper has already polled the postcondition. A racing settle read would invalidate its next snapshot.
+      if (list.snapshot !== undefined) continue;
       const why = await settle(d, signature(list), sleep);
       if (why !== "still") d.log("planner.settle", { turn, why });
     }
@@ -203,7 +212,8 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     return { ok: true, note: "preview", final: { status: "asked", text } };
   }
   if (v.kind === "confirm" || d.confirmStep?.(c, el)) {
-    const yes = await d.confirm(describe(c, el), v.kind === "confirm" ? v.why : c.verb);
+    const description = describe(c, el);
+    const yes = await d.confirm(d.describeStep?.(c, el, description) ?? description, v.kind === "confirm" ? v.why : c.verb);
     if (!yes) return { ok: false, note: "the user said no", final: { status: "asked", text: tr("已取消，没有执行", "Cancelled, nothing done") } };
     if (d.stopped()) return { ok: false, note: "stopped", final: { status: "stopped", text: "" } };
   }
@@ -214,10 +224,10 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     return r.ok ? { ok: true, note: "ok", acted: true, changesScreen: changes } : { ok: false, note: r.refused === "changed" ? "stale_target" : `failed: ${r.error ?? "?"}`, stop: true };
   };
   switch (c.verb) {
-    case "el_press": return el ? helper([{ press: el.name }], /^(AXRow|AXCell|AXTab|AXLink|AXMenuItem)$/.test(el.role)) : { ok: false, note: "stale_target", stop: true };
-    case "el_focus": return el ? helper([{ press: el.name }]) : { ok: false, note: "stale_target", stop: true };
+    case "el_press": return el ? helper([{ press: el.id ?? el.name }], /^(AXRow|AXCell|AXTab|AXLink|AXMenuItem)$/.test(el.role)) : { ok: false, note: "stale_target", stop: true };
+    case "el_focus": return el ? helper([{ press: el.id ?? el.name }]) : { ok: false, note: "stale_target", stop: true };
     // type #N "x" sets the field to x (a search, a name, a value): what it held is replaced, as a person retyping.
-    case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text), replace: true }]) : { ok: false, note: "stale_target", stop: true };
+    case "el_type": return el ? helper([{ press: el.id ?? el.name }, { type: String(c.args.text), replace: true }]) : { ok: false, note: "stale_target", stop: true };
     case "type": return helper([{ type: String(c.args.text) }]);
     case "press": {
       const keys = (c.args.keys as string[]).map((k) => (k === "option" ? "alt" : k === "control" ? "ctrl" : k));

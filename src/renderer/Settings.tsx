@@ -217,6 +217,12 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     skydive: (
       <>
         <Section title={tr("开始和停止", "Start and stop")}>
+          {windows && <Row title={tr("电脑控制", "Computer control")} desc={tr("共享屏幕不会授权操作。每次通话都要单独授权，可选择一个窗口或整个共享屏幕。", "Sharing never grants control. Approve one window or the shared display separately for each call.")}>
+            <select className="sselect" value={st.windowsControl} onChange={(e) => save({ windowsControl: e.target.value === "ask" ? "ask" : "never" })}>
+              <option value="ask">{tr("操作前询问", "Ask before controlling")}</option>
+              <option value="never">{tr("从不允许", "Never")}</option>
+            </select>
+          </Row>}
           <Row title={tr("快捷键", "Shortcut")} desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? tr("：", ": ") + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}${tr("。开始或停止 Skydive；胶囊上的停止键也可以", ". Starts or stops Skydive; the stop button on the capsule works too")}`}>
             <select className="sselect" value={st.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
               {SHORTCUTS.map((x) => <option key={x.id} value={x.id}>{shortcutSymbols(x.id, windows)}</option>)}
@@ -307,7 +313,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
       <>
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
           <Row title="GPT-Live" desc={api.capabilities.desktopSharing ? tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time") : tr("通话时发送麦克风音频。共享期间会持续发送所选窗口或摄像头的画面，敏感信息不会自动遮挡。", "Microphone audio during calls and the selected window or camera while sharing. Sensitive content is not automatically masked.")} />
-          {windows ? <Row title="Skydive" desc={tr("操作时会发送目标窗口的控件、可见文字和应用备注。屏幕共享不会自动遮挡敏感信息。", "App controls, visible text and notes are sent while acting. Sensitive screen content is not automatically masked.")} /> : <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />}
+          {windows ? <Row title="Skydive" desc={tr("操作时会发送目标窗口的控件、可见文字和应用备注。控制整个屏幕时还会发送可操作窗口的标题。共享画面不会自动遮挡敏感信息。", "Controls, visible text and notes from target windows, plus eligible window titles for display control. Sensitive screen content is not automatically masked.")} /> : <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />}
           <Row title="Codex" desc={api.capabilities.windows ? tr("后台任务的请求、Codex 读取的文件，以及启用截图时的共享画面截图。", "Task requests, files read by Codex and, if enabled, one screenshot of the shared content.") : tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
         <Section title={tr("留在本机", "Stays on your device")}>

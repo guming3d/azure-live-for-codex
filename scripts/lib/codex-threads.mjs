@@ -97,7 +97,7 @@ export async function deleteTestThreads(before) {
  * One line at the top of a test: snapshot now, delete the test's new threads when the script ends — through
  * process.exit (most scripts) or a natural end (beforeExit), including early exits after a failure.
  */
-export async function deleteTestThreadsOnExit() {
+export async function deleteTestThreadsOnExit(afterCleanup) {
   const before = await snapshotThreads().catch((e) => (console.log("thread snapshot failed:", e.message), null));
   if (!before) return;
   const exit = process.exit.bind(process);
@@ -110,6 +110,10 @@ export async function deleteTestThreadsOnExit() {
       console.log("test cleanup deleted Codex threads:", gone.length ? gone.join(" · ") : "none");
     } catch (e) {
       console.log("thread cleanup failed:", e.message);
+    }
+    if (afterCleanup) {
+      try { await afterCleanup(); }
+      catch (e) { console.error("test profile cleanup failed:", e.message); code = 1; }
     }
     exit(code);
   };

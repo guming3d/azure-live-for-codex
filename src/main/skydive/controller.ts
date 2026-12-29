@@ -58,7 +58,10 @@ export class SkydiveController {
   }
 
   private set(patch: Partial<SkydiveState>): void {
-    if (patch.phase && patch.phase !== this.st.phase) this.deps.log?.("skydive.phase", { phase: patch.phase, message: redactText(patch.message ?? this.st.message ?? "") });
+    if (patch.phase && patch.phase !== this.st.phase) {
+      const windows = patch.paused !== undefined || this.st.paused !== undefined;
+      this.deps.log?.("skydive.phase", { phase: patch.phase, ...(windows ? { paused: patch.paused ?? this.st.paused } : { message: redactText(patch.message ?? this.st.message ?? "") }) });
+    }
     this.st = { ...this.st, ...patch };
     this.deps.onChange();
   }

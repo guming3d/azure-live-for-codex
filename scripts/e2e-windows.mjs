@@ -2,18 +2,18 @@
 // npm run test:win [-- --with-codex]   (optional: verify a native codex.exe on PATH)
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { deleteTestThreadsOnExit } from "./lib/codex-threads.mjs";
-import { checkWindowsInput, localLivePeer } from "./lib/windows-fixture.mjs";
+import { checkReleaseEdge, checkWindowsInput, localLivePeer } from "./lib/windows-fixture.mjs";
 
 assert.equal(process.platform, "win32", "Run this smoke test on Windows");
 const version = readFileSync("VERSION", "utf8").trim();
 const name = "Azure Live for Codex";
-const zip = path.resolve("out", "make", "zip", "win32", "x64", `${name}-win32-x64-${version}.zip`);
+const zip = path.resolve(process.env.ALC_WINDOWS_OUT || "out", "make", "zip", "win32", "x64", `${name}-win32-x64-${version}.zip`);
 const root = mkdtempSync(path.join(tmpdir(), "alc-windows-"));
 const temp = path.join(root, "app");
 mkdirSync(temp);
@@ -24,7 +24,9 @@ process.env.CODEX_HOME = path.join(root, "codex");
 mkdirSync(process.env.CODEX_HOME);
 if (withCodex) {
   process.env.CODEX_BIN = execFileSync("where.exe", ["codex.exe"], { encoding: "utf8" }).split(/\r?\n/)[0];
-  await deleteTestThreadsOnExit();
+  // The final app-server can leave a plugin checkout locked briefly. Allow asynchronous
+  // retries before process exit, keeping the synchronous exit hook for abnormal termination.
+  await deleteTestThreadsOnExit(() => rm(root, { force: true, recursive: true, maxRetries: 12, retryDelay: 200 }));
 }
 
 async function connect(page, app) {
@@ -32,7 +34,7 @@ async function connect(page, app) {
   app.sockets.push(ws);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   let seq = 0;
-  return (expression) => new Promise((resolve, reject) => {
+  const command = (method, params) => new Promise((resolve, reject) => {
     const id = ++seq;
     const timer = setTimeout(() => reject(new Error("Renderer timed out")), 15000);
     ws.onmessage = ({ data }) => {
@@ -40,10 +42,20 @@ async function connect(page, app) {
       if (msg.id !== id) return;
       clearTimeout(timer);
       if (msg.error || msg.result.exceptionDetails) reject(new Error(msg.error?.message ?? msg.result.exceptionDetails.exception?.description));
-      else resolve(msg.result.result.value);
+      else resolve(msg.result.result?.value);
     };
-    ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true, userGesture: true } }));
+    ws.send(JSON.stringify({ id, method, params }));
   });
+  const evaluate = expression => command("Runtime.evaluate", { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true, userGesture: true });
+  evaluate.click = async selector => {
+    const point = await evaluate(`const b = document.querySelector(${JSON.stringify(selector)});
+      b.scrollIntoView({block:"nearest"}); const r = b.getBoundingClientRect();
+      return {x:r.x + r.width/2, y:r.y + r.height/2};`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await command("Input.dispatchMouseEvent", { ...point, type, button: "left", clickCount: 1 });
+    }
+  };
+  return evaluate;
 }
 
 async function launch(lang, nativeCodex, expectFileKey = false) {
@@ -88,8 +100,8 @@ async function launch(lang, nativeCodex, expectFileKey = false) {
   throw new Error(`Packaged ${lang} app did not reach the expected startup state`);
 }
 
-async function waitFor(evaluate, expression, label) {
-  for (let i = 0; i < 100; i++) {
+async function waitFor(evaluate, expression, label, timeout = 15000) {
+  for (let i = 0; i < timeout / 150; i++) {
     if (await evaluate(`const s = await azureLive.getState(); return !!(${expression});`)) return;
     await sleep(150);
   }
@@ -104,12 +116,13 @@ try {
   await checkWindowsInput();
   execFileSync("tar.exe", ["-xf", zip, "-C", temp]);
   assert.ok(existsSync(path.join(temp, "resources", "alc-input.exe")));
+  await checkReleaseEdge(path.join(temp, "resources", "alc-input.exe"), temp);
   const run = await launch("en", withCodex);
   assert.equal(await run(`const entry = document.querySelector(".skydive-entry");
     const s = await azureLive.saveSettings({allowComputerUse:true, skydiveDirectClick:true, maskPasswordApps:true});
     entry.click();
     return entry.getBoundingClientRect().width > 0 && !!document.querySelector('button[title="Start voice"]')
-      && s.settings.skydiveShortcut === "Control+Alt+Space" && !s.settings.allowComputerUse
+      && s.settings.skydiveShortcut === "Control+Alt+Space" && !s.settings.allowComputerUse && s.settings.windowsControl === "ask"
       && !s.settings.skydiveDirectClick && !s.settings.maskPasswordApps;`), true);
   await waitFor(run, `document.querySelector(".dialog h3")?.innerText === "Skydive · Choose a display" && document.querySelector(".source")`, "Skydive picker");
   assert.equal(await run(`document.querySelector(".dialog-head button").click();
@@ -121,9 +134,9 @@ try {
   const marker = `fixture-${process.pid}-not-a-credential`;
   peer = await localLivePeer(run);
   mkdirSync(path.join(temp, "local-peer"));
-  writeFileSync(path.join(temp, "local-peer", "config.toml"), `model_provider = "local"\n[model_providers.local]\nbase_url = "http://127.0.0.1:${peer.address().port}/openai/v1"\nenv_key = "AZURE_OPENAI_API_KEY"\n`, { flag: "wx" });
+  writeFileSync(path.join(temp, "local-peer", "config.toml"), `model_provider = "local"\n[features]\nplugins = false\napps = false\n[model_providers.local]\nname = "Local fixture"\nwire_api = "responses"\nbase_url = "http://127.0.0.1:${peer.address().port}/openai/v1"\nenv_key = "AZURE_OPENAI_API_KEY"\nrequest_max_retries = 0\nstream_max_retries = 0\n`, { flag: "wx" });
   writeFileSync(path.join(temp, ".env"), `AZURE_OPENAI_API_KEY="${marker}"\r\n`, { flag: "wx" });
-  const target = await launch("zh", false, true);
+  const target = await launch("zh", withCodex, true);
   assert.equal(await target(`return JSON.stringify(await azureLive.getState()).includes(${JSON.stringify(marker)});`), false);
   console.log("PASS External .env detected; key absent from renderer state");
   const title = `ALC capture fixture ${process.pid}`;
@@ -183,12 +196,27 @@ try {
   assert.ok(page, "Missing Skydive capsule");
   const capsule = await connect(page, app);
   await waitFor(capsule, `document.querySelector(".cap-btn")?.innerText === "暂停"`, "Capsule ready");
+  assert.equal(await target(`const s = await azureLive.getState(); return !s.skydive.controlTarget && !s.skydive.controlPrompt;`), true);
+  await target(`await azureLive.submitText("打开记事本");`);
+  await waitFor(target, `document.querySelector(".control-share") && s.skydive.controlPrompt`, "Release helper: local window picker");
+  await target(`await azureLive.submitText("确认");`);
+  assert.equal(await target(`const s = await azureLive.getState(); return !!s.skydive.controlPrompt && !s.skydive.controlTarget && !s.task;`), true);
+  await target(`document.querySelector(".control-share").click();`);
+  await waitFor(target, `!s.skydive.controlPrompt && !s.skydive.controlTarget && s.share.kind === "screen"`, "Share only");
+  await target(`await azureLive.saveSettings({windowsControl:"never"}); await azureLive.skydive("control"); await azureLive.submitText("打开记事本");`);
+  assert.equal(await target(`const s = await azureLive.getState(); return !s.skydive.canRequestControl && !s.skydive.controlPrompt && !s.skydive.controlTarget && !s.task;`), true);
+  await target(`await azureLive.saveSettings({windowsControl:"ask"});`);
   await capsule(`document.querySelector(".cap-btn").click();`);
   await waitFor(capsule, `s.skydive.paused && document.querySelector(".cap-btn")?.innerText === "继续"`, "Capsule paused");
+  await waitFor(run, `window.testChannel?.readyState === "open"`, "Loopback data channel");
+  await run(`window.testChannel.send(JSON.stringify({type:"session.input_transcript.delta", delta:"打开记事本", start_ms:1, end_ms:100}));
+    window.testChannel.send(JSON.stringify({type:"session.delegation.created", delegation:{id:"paused-request", type:"delegation", target:"client"}}));`);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "paused-request" && r.type === "session.commentary.append" && r.content.includes("已暂停"))`, "Paused delegation feedback");
+  assert.equal(await run(`return window.testReplies.some(r => r.delegation_id === "paused-request" && /直接完成|已执行/.test(r.content));`), false);
+  assert.equal(await target(`const s = await azureLive.getState(); return s.skydive.paused && !s.task && !s.skydive.confirm;`), true);
   await capsule(`document.querySelector(".cap-btn").click();`);
   await waitFor(target, `s.skydive.active && !s.skydive.paused`, "Capsule resumed");
-  await waitFor(run, `window.testChannel?.readyState === "open"`, "Loopback data channel");
-  await run(`window.testChannel.send(JSON.stringify({type:"session.input_transcript.delta", delta:"请帮我输入密码", start_ms:1, end_ms:100}));`);
+  await run(`window.testChannel.send(JSON.stringify({type:"session.input_transcript.delta", delta:"请帮我输入密码", start_ms:2000, end_ms:2100}));`);
   await waitFor(target, `s.transcript.some(t => t.text.includes("请自行输入密码")) && !s.task`, "Reject a credential request before dispatch");
   await target(`document.querySelector('button[title="共享画面"]').click();`);
   await waitFor(target, `document.querySelector(".menu.up button")`, "Camera menu");
@@ -199,13 +227,125 @@ try {
   await chooseDesktop();
   assert.equal(await target(`return window.testCamera.readyState;`), "ended");
   await capsule(`document.querySelector(".cap-btn.stop").click();`);
-  await waitFor(target, `!s.skydive.active && s.share.kind === "none" && s.live.status === "idle"`, "Stop Skydive");
-  console.log("PASS Local WebRTC: Skydive capsule, pause/resume, credential request refused, camera suspends control, display re-selection and stop");
+  await waitFor(target, `!s.skydive.active && s.share.kind === "none" && s.live.status === "idle"
+    && document.querySelector(".skydive-entry:not(.on):enabled")`, "Stop Skydive");
+  console.log("PASS Local WebRTC: paused delegation not reported complete, resume, credential request refused, camera suspends control, display re-selection and stop");
+
+  // The release-helper checks above are finished. In the disposable extraction only, bind the
+  // next call to our own WinForms window so no test command can target a user's application.
+  const helper = path.join(temp, "resources", "alc-input.exe");
+  renameSync(helper, `${helper}.release`);
+  copyFileSync(path.resolve("build", "native", "alc-fixture.exe"), helper, constants.COPYFILE_EXCL);
+  await run(`window.testPeer.close(); window.testChannel = null;`);
+  await target(`document.querySelector(".skydive-entry").click();`);
+  await chooseDesktop();
+  await waitFor(run, `window.testChannel?.readyState === "open"`, "Fixture data channel");
+  const speak = (delta, id, start) => run(`window.testChannel.send(JSON.stringify({type:"session.input_transcript.delta", delta:${JSON.stringify(delta)}, start_ms:${start}, end_ms:${start + 100}}));
+    window.testChannel.send(JSON.stringify({type:"session.delegation.created", delegation:{id:${JSON.stringify(id)}, type:"delegation", target:"client"}}));`);
+  const allow = async (choice) => {
+    await waitFor(target, `s.skydive.controlPrompt?.targets.length === 2 && document.querySelector(".control-target")`, "Fixture permission");
+    await target(`const select = document.querySelector(".control-target"); select.value = (await azureLive.getState()).skydive.controlPrompt.targets.find(t => t.app === "Fixture").id; select.dispatchEvent(new Event("change", {bubbles:true}));`);
+    await waitFor(target, `document.querySelector(".control-${choice}:enabled")`, "Select target");
+    await target.click(`.control-${choice}`);
+    await waitFor(target, `s.skydive.controlTarget?.startsWith("Fixture")`, "Bound to test window");
+  };
+  await speak("点击预览", "preview", 1);
+  await allow("once");
+  await waitFor(capsule, `s.skydive.confirm?.text.includes("Preview") && !s.skydive.confirm.auto`, "Button confirmation");
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "preview" && r.type === "session.commentary.append" && r.content.includes("悬浮栏"))`, "Neutral confirmation");
+  await speak("取消", "decline", 1000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "preview" && r.content.includes("已取消"))`, "Spoken cancellation");
+  await waitFor(target, `!s.skydive.controlTarget && s.live.status === "connected"`, "Single request expires after cancellation");
+  await speak("填写草稿", "draft", 2000);
+  await allow("session");
+  await waitFor(capsule, `s.skydive.confirm?.text.includes("Quarterly review") && !s.skydive.confirm.auto`, "Draft confirmation");
+  const old = await capsule(`return (await azureLive.getState()).skydive.confirm.id;`);
+  await speak("确认", "fake-approval", 3000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "fake-approval" && r.content.includes("悬浮栏"))`, "Transcript cannot approve");
+  await capsule(`await azureLive.skydive("pause"); await azureLive.skydive("resume");`);
+  await waitFor(target, `!s.skydive.confirm && !s.skydive.paused && !!s.skydive.controlTarget`, "Pause discards approval");
+  await speak("填写草稿", "draft-again", 4000);
+  await waitFor(capsule, `s.skydive.confirm?.text.includes("Draft") && document.querySelector(".capsule-approval.confirm .cap-pill.primary")`, "New approval");
+  await capsule(`await azureLive.skydive("confirm", ${JSON.stringify(old)});`);
+  assert.equal(await capsule(`return !!(await azureLive.getState()).skydive.confirm;`), true);
+  assert.equal(await run(`return window.testReplies.some(r => /直接完成|已执行并核实/.test(r.content));`), false);
+  await capsule.click(".capsule-approval.confirm .cap-pill.primary");
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "draft-again" && r.content.includes("已执行并核实"))`, "Verified UIA write");
+  assert.equal(await run(`return window.testReplies.some(r => /Preview|Draft|Quarterly review/.test(r.content));`), false);
+  await capsule(`document.querySelector(".control-action").click();`);
+  await waitFor(target, `!s.skydive.controlTarget && s.live.status === "connected" && s.share.kind === "screen"`, "Revoke keeps call and video");
+  await target(`await azureLive.submitText("填写草稿");`);
+  assert.equal(await target(`const s = await azureLive.getState(); return !s.skydive.controlPrompt && !s.skydive.confirm && !s.task;`), true);
+  // The main state changes before the throttled capsule render replaces Revoke with Allow.
+  await waitFor(capsule, `document.querySelector(".control-action")?.textContent === "授权操作"`, "Allow control button");
+  await capsule.click(".control-action");
+  await waitFor(target, `document.querySelector(".control-display") && !document.querySelector(".control-display").checked && document.querySelector(".control-session").disabled`, "Display access is opt-in");
+  await target.click(".control-display");
+  await waitFor(target, `!document.querySelector(".control-target") && document.querySelector(".control-session:enabled")`, "Display scope selected");
+  await target.click(".control-session");
+  await waitFor(target, `s.skydive.controlTarget?.includes("屏幕控制") && !document.querySelector(".control-display")`, "Explicit display access");
+  await speak("把草稿复制到主题", "transfer", 6000);
+  await waitFor(capsule, `s.skydive.confirm?.text.includes("Fixture") && s.skydive.confirm.text.includes("Destination") &&
+    s.skydive.confirm.text.includes("Quarterly review") && s.skydive.controlTarget.includes("Destination") &&
+    document.querySelector(".capsule-approval.confirm .cap-pill.primary:enabled")`, "Cross-app transfer review");
+  await capsule.click(".capsule-approval.confirm .cap-pill.primary");
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "transfer" && r.content.includes("已执行并核实"))`, "Cross-app verification");
+  await speak("What kind of action you can take", "capabilities", 7000);
+  await waitFor(run, `window.testReplies.some(r => r.type === "session.instructions.append" && r.content.includes("提问或描述"))`, "Conversation stays with Live");
+  await speak("Help me open the Outlook", "outlook-version", 8000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "outlook-version" && r.content.includes("新版 Outlook") && r.content.includes("经典版 Outlook"))`, "Ask for Outlook edition");
+  // The fixture refuses every launch. Reaching this refusal proves the answer resumed the original app request.
+  await speak("新版", "outlook-new", 8500);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "outlook-new" && r.content.includes("不支持启动"))`, "Short Outlook edition answer");
+  await speak("Open the Data Sorted Enriched Excel file", "existing-workbook", 9000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "existing-workbook" && r.content.includes("已有的 Excel 工作簿"))`, "Specific workbook limitation");
+  await speak("Open Edge and Excel side by side", "pair", 10000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "pair" && r.content.includes("已执行并核实"))`, "Verified placement of both fixture windows");
+  assert.equal(await run(`return window.testReplies.some(r => /Data Sorted|Skydive destination|Skydive test window/.test(r.content) ||
+    (r.delegation_id === "capabilities" && r.type === "session.commentary.append"));`), false);
+  console.log("PASS Local transcript replay: conversation, Outlook version choice, existing workbook refusal, paired WinForms layout without a planner turn");
+  await speak("让你帮我操作一下Edge吧,把Edge放到最前面", "front", 11000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "front" && r.content.includes("已执行并核实"))`, "Natural Edge foreground request");
+  await speak("对", "idle-yes", 12000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "idle-yes" && r.content.includes("没有待确认"))`, "Idle yes is not a cancellation");
+  await speak("你能确认你和Codex的连接是好的吗,帮我通过Codex打开一下Terminal", "terminal", 13000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "terminal" && r.content.includes("不支持打开或操作终端"))`, "Terminal stays unsupported");
+  assert.ok(await run(`return window.testReplies.some(r => r.delegation_id === "terminal" && r.content.includes("${withCodex ? "已连接 Codex" : "尚未就绪"}"));`));
+  await speak("你通过Codex来让我打开Outlook嘛", "codex-outlook", 14000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "codex-outlook" && r.content.includes("${withCodex ? "新版 Outlook" : "尚未就绪"}"))`, "Explicit Codex desktop proposal");
+  if (withCodex) {
+    await speak("通过Codex打开Edge", "mismatch", 15000);
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "mismatch" && r.content.includes("没有返回与请求一致"))`, "Mismatched Codex action is not executed");
+    await speak("帮我创建一个编程的任务发给Codex", "coding", 16000);
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "coding" && r.content.includes("请说明"))`, "Ask for coding goal");
+    await speak("就写一个递归的程序就行,很简单", "recursion", 17000);
+    await waitFor(capsule, `s.skydive.confirm?.text.includes("递归")`, "Review coding request");
+    const firstDraft = await capsule(`return (await azureLive.getState()).skydive.confirm.id;`);
+    await speak("就用Python吧", "language", 18000);
+    await waitFor(capsule, `s.skydive.confirm?.text.includes("Python")`, "Language amendment");
+    await speak(",然后从1到100求和", "range", 19000);
+    await waitFor(capsule, `s.skydive.confirm?.text.includes("1到100") && s.skydive.confirm.text.includes("递归")`, "Range amendment");
+    await speak("对", "not-approval", 20000);
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "not-approval" && r.content.includes("悬浮栏"))`, "Voice cannot approve a project");
+    await capsule(`await azureLive.skydive("confirm", ${JSON.stringify(firstDraft)});`);
+    assert.ok(await capsule(`const s = await azureLive.getState(); return !s.task && !!s.skydive.confirm;`));
+    await capsule.click(".capsule-approval.confirm .cap-pill.primary");
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "coding" && r.content.includes("5050"))`, "Real Codex App Server result via loopback", 45000);
+    assert.ok(await target(`const s = await azureLive.getState(); return s.task?.status === "completed" && !s.history.length;`));
+    console.log("PASS Native Codex App Server: scoped proposal, mismatch denied, multi-turn project, fresh local approval and original Live ID");
+  }
+  await waitFor(capsule, `!document.querySelector(".capsule-approval.confirm") && document.querySelector(".control-action")?.textContent === "撤销授权"`, "Revoke display control button");
+  await capsule.click(".control-action");
+  await waitFor(target, `!s.skydive.controlTarget && s.live.status === "connected" && s.share.kind === "screen"`, "Revoke display permission");
+  console.log("PASS Display opt-in, cross-window planner, local source/destination and exact text approval, verified transfer, revoke keeps video");
+  await capsule(`document.querySelector(".cap-btn.stop").click();`);
+  await waitFor(target, `!s.skydive.active && s.live.status === "idle"`, "Stop fixture call");
+  console.log("PASS Share only, Never, once, session, pause, stale and spoken approvals denied, Run verified via UIA, revoke keeps video");
 } finally {
   peer?.close();
   peer?.closeAllConnections();
   for (const { child, lang, sockets, evaluate } of windows.reverse()) {
-    if (evaluate) await evaluate("window.testPeer?.close(); setTimeout(() => window.close(), 0);").catch(() => {});
+    if (evaluate) await evaluate("window.testPeer?.close(); window.close();").catch(() => {});
     for (const ws of sockets) ws.close();
     const running = () => child.exitCode === null && child.signalCode === null;
     for (let i = 0; i < 80 && running(); i++) await sleep(100);

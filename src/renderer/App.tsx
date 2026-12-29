@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortcutSymbols } from "../shared/shortcut";
 import { folderName } from "../shared/platform";
-import { type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
+import { WINDOWS_LAUNCH, type AppState, type CaptureSource, type ControlPrompt, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
 import { InlineMarkdown } from "./components/InlineMarkdown";
@@ -146,6 +146,8 @@ export function App() {
     });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      const prompt = s?.skydive.controlPrompt;
+      if (prompt) void api.decideControl({ id: prompt.id, choice: "share" });
       if (api.capabilities.windows && picker) dismissPicker();
       const tag = (document.activeElement?.tagName ?? "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
@@ -435,7 +437,7 @@ export function App() {
       {picker && (
         <Modal title={picker.skydive ? tr("Skydive · 选择屏幕", "Skydive · Choose a display") : picker.kind === "window" ? tr("选择要共享的窗口", "Choose a window to share") : tr("选择要共享的屏幕", "Choose a screen to share")} wide onClose={dismissPicker}>
           {api.capabilities.windows && picker.kind === "screen" && <p className="hint">{picker.skydive
-            ? tr("选择后接通语音，向 Azure 共享整个屏幕和应用控件。Skydive 可按你的指令操作应用。请先隐藏敏感信息。连按两次 Esc 停止。", "Choose a display to start voice and share its entire screen and app controls with Azure. Skydive can operate apps at your request. Hide sensitive content first. Press Esc twice to stop.")
+            ? tr("选择后接通语音，并向 Azure 共享整个屏幕。请先隐藏敏感信息。共享不代表授权操作电脑。连按两次 Esc 停止。", "Start voice and share the entire display with Azure. Hide sensitive content first. Sharing does not grant control. Press Esc twice to stop.")
             : tr("整个屏幕将共享给 Azure，请先隐藏敏感信息。", "The whole display will be shared with Azure. Hide sensitive content first.")}</p>}
           {picker.sources.length === 0 && <p className="hint">{api.capabilities.windows
             ? tr("没有可共享的屏幕或窗口，请检查后重试。", "No screens or windows available. Check the source and try again.")
@@ -451,6 +453,7 @@ export function App() {
         </Modal>
       )}
 
+      {s.skydive.controlPrompt && <ControlDialog key={s.skydive.controlPrompt.id} prompt={s.skydive.controlPrompt} />}
       {videoFallback && (
         <Modal title={tr("视频会话没能建立", "The video session could not be set up")}>
           <pre>{videoFallback}</pre>
@@ -491,6 +494,65 @@ function TaskCard({ task, open, onToggle, onCancel }: { task: TaskView; open: bo
       {task.finalText && <div className="task-final"><InlineMarkdown text={task.finalText} /></div>}
       {task.error && !task.finalText && <div className="task-final err">{task.error}</div>}
     </div>
+  );
+}
+
+function ControlDialog({ prompt }: { prompt: ControlPrompt }) {
+  const { id, targets, mode, request, display } = prompt;
+  const [target, setTarget] = useState("");
+  const [desktop, setDesktop] = useState(false);
+  const [launch, setLaunch] = useState<typeof WINDOWS_LAUNCH[number] | "">("");
+  const share = () => void api.decideControl({ id, choice: "share" });
+  const allow = (choice: "once" | "session") => void api.decideControl(desktop
+    ? { id, choice, display: true } : { id, choice, target });
+  const acts = mode === "background" || mode === "drive";
+  const access = mode === "drive" ? tr("前台：操作控件、输入文字和使用受限快捷键", "Foreground: use controls, type and use restricted keys")
+    : mode === "background" ? tr("后台：操作控件并填写可编辑字段，不模拟按键", "Background: use controls and fill editable fields, without keyboard input")
+    : mode === "guide" ? tr("引导：只读并标出控件", "Guide: read and highlight controls only") : tr("演练：只读并预览步骤", "Rehearse: read and preview steps only");
+  return (
+    <Modal title={tr("Skydive 访问权限", "Skydive access")} onClose={share}>
+      {request && <p className="control-request"><strong>{tr("请求：", "Request: ")}</strong><bdi>{request}</bdi></p>}
+      <strong>{tr("共享屏幕：", "Shared display: ")}<bdi>{display}</bdi></strong>
+      {acts && <div className="row control-scopes">
+        <label><input type="radio" name="scope" checked={!desktop} onChange={() => setDesktop(false)} />{tr("控制一个窗口", "Control one window")}</label>
+        <label><input className="control-display" type="radio" name="scope" checked={desktop} onChange={() => { setDesktop(true); setTarget(""); setLaunch(""); }} />{tr("控制此屏幕", "Control this display")}</label>
+      </div>}
+      {!desktop && <>
+        <select aria-label={tr("选择窗口", "Choose a window")} className="sselect control-target" value={target} onChange={e => { setTarget(e.target.value); setLaunch(""); }}>
+          <option value="">{tr("选择要授权的窗口", "Choose a window")}</option>
+          {targets.map((t, i) => <option key={t.id} value={t.id}>{`${i + 1}. ${t.app} — ${t.title}`}</option>)}
+        </select>
+        {prompt.notice && <p className="hint">{prompt.notice}</p>}
+      </>}
+      {desktop && <p>{tr("允许在此屏幕上启动受支持的应用、切换和排列窗口，并跨应用操作。窗口可能会切到前台。打开指定的 Windows 设置页面前会另行询问。", "Launch supported apps, switch and arrange windows, and work across apps on this display. Windows may come to the front. Opening a Windows Settings page requires confirmation.")}</p>}
+      <p>{access}</p>
+      <p className="hint">{desktop
+        ? tr("Azure 规划模型会收到可操作窗口的标题，以及任务涉及的窗口中的控件、可见文字和应用备注。", "The Azure planner receives eligible window titles, plus controls, visible text and notes from windows used for the task. ")
+        : tr("Azure 规划模型会收到所选窗口的控件、可见文字和应用备注。", "The Azure planner receives controls, visible text and notes for this window. ")}
+        {tr("GPT-Live 仍能看到整个屏幕。输入文字和敏感操作需另行确认。可随时在悬浮栏撤销授权。", "GPT-Live still sees the whole display. Typing and sensitive steps need separate confirmation. Revoke access on the floating bar at any time.")}</p>
+      {acts && !desktop && <details>
+        <summary>{tr("目标应用未打开", "App not open")}</summary>
+        <div className="row">
+          <select className="sselect" aria-label={tr("启动应用", "Launch app")} value={launch} onChange={e => { setTarget(""); setLaunch(e.target.value as typeof launch); }}>
+            <option value="">{tr("选择应用", "Choose an app")}</option>
+            {WINDOWS_LAUNCH.map(name => <option key={name}>{name}</option>)}
+          </select>
+          <button className="btn" disabled={!launch} onClick={e => {
+            if (e.isTrusted && launch) void api.decideControl({ id, choice: "launch", app: launch });
+          }}>{tr("仅启动，不授权", "Launch without control")}</button>
+        </div>
+      </details>}
+      <p className="hint">{tr("30 秒内未选择，默认仅共享。", "Defaults to sharing only after 30 seconds.")}</p>
+      <div className="row end">
+        <button className="btn control-share" autoFocus onClick={share}>{tr("仅共享", "Share only")}</button>
+        {request && <button className="btn control-once" disabled={!desktop && !target} onClick={e => {
+          if (e.isTrusted) allow("once");
+        }}>{tr("仅允许一次", "Allow once")}</button>}
+        <button className="btn control-session" disabled={!desktop && !target} onClick={e => {
+          if (e.isTrusted) allow("session");
+        }}>{tr("本次会话内允许", "Allow for this session")}</button>
+      </div>
+    </Modal>
   );
 }
 

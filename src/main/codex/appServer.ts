@@ -9,6 +9,7 @@ export interface AppServerOptions {
   codexPath: string;
   env: NodeJS.ProcessEnv;
   clientVersion: string;
+  cwd?: string;
   /** Delays between restart attempts; the last one repeats. */
   restartBackoffMs?: number[];
   maxRestarts?: number;
@@ -111,6 +112,7 @@ export class CodexAppServer extends EventEmitter<AppServerEvents> {
     const child = spawnFn(this.opts.codexPath, ["app-server"], {
       stdio: ["pipe", "pipe", "pipe"],
       env: this.opts.env,
+      cwd: this.opts.cwd,
       windowsHide: true,
     }) as ChildProcessWithoutNullStreams;
     this.child = child;

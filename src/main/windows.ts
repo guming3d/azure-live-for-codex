@@ -48,6 +48,7 @@ export function findWindowsCli(name: string, override: string, envPath: string |
 export function windowsSettings(settings: Settings): Settings {
   return {
     ...settings, allowComputerUse: false, skydiveDirectClick: false, maskPasswordApps: false, backend: "codex",
+    windowsControl: settings.windowsControl === "ask" ? "ask" : "never",
     skydiveShortcut: WINDOWS_SHORTCUTS.find((s) => s === settings.skydiveShortcut) ?? WINDOWS_SHORTCUTS[0],
     skydiveRealtimeModel: "",
     skydiveActMode: (["background", "drive", "dryRun", "guide"] as const).find((m) => m === settings.skydiveActMode) ?? "background",

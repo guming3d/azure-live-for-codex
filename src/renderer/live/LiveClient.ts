@@ -274,10 +274,11 @@ export class LiveClient {
     const old = this.video;
     this.video = null;
     this.shareKind = "none";
+    if (this.api.capabilities.windows) this.ev.onShare("none", null, null);
     await this.videoSender?.replaceTrack(null).catch(() => undefined);
     this.mixer?.clear();
     old?.stop();
-    this.ev.onShare("none", null, null);
+    if (!this.api.capabilities.windows) this.ev.onShare("none", null, null);
   }
 
   private requireVideo(): boolean {
@@ -332,6 +333,10 @@ export class LiveClient {
       // The user stopped sharing from the system (or the window closed).
       if (this.video === track) void this.stopShare();
     });
+    if (this.api.capabilities.windows && kind === "screen") {
+      track.addEventListener("mute", () => { if (this.video === track) void this.stopShare(); });
+      if (track.readyState !== "live" || track.muted) return void this.stopShare();
+    }
     this.ev.onShare(kind, label, track);
   }
 

@@ -49,10 +49,15 @@ export function buildPreviewConfig(model: string, voice: string): LiveSessionCon
   };
 }
 
-export function buildSessionConfig(model: string, voice: string): LiveSessionConfig {
+export function buildSessionConfig(model: string, voice: string, windows = false): LiveSessionConfig {
+  const english = getLang() === "en";
+  const instructions = english ? LIVE_INSTRUCTIONS_EN : LIVE_INSTRUCTIONS;
   return {
     model,
-    instructions: getLang() === "en" ? LIVE_INSTRUCTIONS_EN : LIVE_INSTRUCTIONS,
+    instructions: windows ? instructions.replace(english ? "delegated to Codex in the background" : "委派给后台 Codex",
+      english ? "delegated to the app for routing" : "委派给应用，由应用选择执行方式") + "\n" + (english
+        ? "Delegation is not execution. Acknowledge receipt only. Never say Codex started, a task was submitted or an app opened until the app reports that event."
+        : "委派只表示应用收到了请求。只需简短回应，不要在应用回报前声称 Codex 已开始处理、任务已提交或应用已打开。") : instructions,
     // Give the app time to send a quiet update before GPT-Live speaks an automatic acknowledgement.
     delegation: { type: "client", acknowledgement_delay_ms: 800 },
     audio: { output: { voice } },

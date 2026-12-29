@@ -25,6 +25,8 @@ export interface Settings {
   codexPath: string;
   /** Let Codex operate desktop apps (computer use via its own tools), still behind approvals. */
   allowComputerUse: boolean;
+  /** Windows control is separate from Codex. No grant is persisted. */
+  windowsControl: "ask" | "never";
   /** Codex model for Skydive's executor thread; empty = same as codexModel. */
   skydiveModel: string;
   /** Reasoning effort for Skydive's executor turns (clamped to what the model supports). */
@@ -222,8 +224,28 @@ export interface ThreadSummary {
 
 export type SkydivePhase = "idle" | "starting" | "ready" | "acting" | "blocked" | "error";
 
+export const WINDOWS_LAUNCH = ["Notepad", "Calculator", "Edge", "File Explorer", "Word", "Excel"] as const;
+export interface ControlTarget { id: string; app: string; title: string }
+export interface ControlPrompt {
+  id: string;
+  expiresAt: number;
+  display: string;
+  mode: SkydiveActMode;
+  request: string;
+  targets: ControlTarget[];
+  notice?: string;
+}
+export type ControlDecision =
+  | { id: string; choice: "share" }
+  | { id: string; choice: "once" | "session"; target: string }
+  | { id: string; choice: "once" | "session"; display: true }
+  | { id: string; choice: "launch"; app: typeof WINDOWS_LAUNCH[number] };
+
 export interface SkydiveState {
   active: boolean;
+  controlPrompt?: ControlPrompt;
+  controlTarget?: string;
+  canRequestControl?: boolean;
   paused?: boolean;
   shortcutUnavailable?: boolean;
   phase: SkydivePhase;
@@ -235,7 +257,7 @@ export interface SkydiveState {
   /** Fast channel state: "on", or why it is off. */
   directClick?: "on" | "needs-permission" | "off" | "unavailable";
   /** Steps that cannot be undone, waiting for the user's yes (capsule buttons or a spoken 确认 / 取消). */
-  confirm?: { text: string; expiresAt: number; /** Runs by itself at expiresAt unless cancelled (sending). */ auto?: boolean } | null;
+  confirm?: { id?: string; text: string; expiresAt: number; /** Runs by itself at expiresAt unless cancelled (sending). */ auto?: boolean } | null;
 }
 
 export interface AppState {
@@ -319,7 +341,8 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "activate" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  skydive(cmd: "start" | "activate" | "control" | "revoke" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  decideControl(decision: ControlDecision): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
@@ -362,6 +385,7 @@ export const IPC = {
   e2eAudio: "e2e:audio",
   shortcut: "ui:shortcut",
   skydive: "skydive:command",
+  decideControl: "skydive:decideControl",
   previewSession: "live:previewSession",
   uiCommand: "ui:command",
   overlay: "overlay:marks",

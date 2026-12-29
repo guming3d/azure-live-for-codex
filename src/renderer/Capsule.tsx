@@ -18,7 +18,7 @@ function Detail({ text }: { text: string }) {
 }
 
 /** Steps that cannot be undone: 执行 or 取消, with the seconds left (time out = cancelled, never run). */
-function ConfirmBar({ text, expiresAt, auto }: { text: string; expiresAt: number; auto: boolean }) {
+function ConfirmBar({ id, text, expiresAt, auto }: { id?: string; text: string; expiresAt: number; auto: boolean }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -29,9 +29,11 @@ function ConfirmBar({ text, expiresAt, auto }: { text: string; expiresAt: number
     <div className="capsule-approval confirm">
       <Detail text={`${auto ? tr("马上执行：", "Running now: ") : tr("要执行吗？", "Run this? ")}${text}`} />
       <div className="cap-actions">
-        <span className="hint">{auto ? tr(`${left} 秒后执行 · 说“取消”就停`, `Runs in ${left} s · say "cancel" to stop`) : tr(`${left} 秒后自动取消 · 也可以说“确认”或“取消”`, `Cancels in ${left} s · or say "confirm" or "cancel"`)}</span>
-        <button className="cap-pill" onClick={() => void api.skydive("cancelConfirm")}>{tr("取消", "Cancel")}</button>
-        <button className="cap-pill primary" onClick={() => void api.skydive("confirm")}>{auto ? tr("立即执行", "Run now") : tr("执行", "Run")}</button>
+        <span className="hint">{api.capabilities.windows ? tr(`${left} 秒后自动取消 · 只能点“执行”确认`, `Cancels in ${left} s · select Run to approve`) : auto ? tr(`${left} 秒后执行 · 说“取消”就停`, `Runs in ${left} s · say "cancel" to stop`) : tr(`${left} 秒后自动取消 · 也可以说“确认”或“取消”`, `Cancels in ${left} s · or say "confirm" or "cancel"`)}</span>
+        <button className="cap-pill" onClick={() => void api.skydive("cancelConfirm", id)}>{tr("取消", "Cancel")}</button>
+        <button className="cap-pill primary" disabled={!left} onClick={e => {
+          if (!api.capabilities.windows || e.isTrusted) void api.skydive("confirm", id);
+        }}>{auto ? tr("立即执行", "Run now") : tr("执行", "Run")}</button>
       </div>
     </div>
   );
@@ -75,17 +77,22 @@ export function Capsule() {
     <div className="capsule-root" ref={root}>
       <div className={`capsule ${sky.phase}`}>
         <div className={`mini-orb ${sky.phase}`} />
-        <div className="capsule-text ellipsis" title={line ?? ""}>{line ?? "Skydive"}</div>
+        <div className="capsule-text ellipsis" title={sky.controlTarget ?? line ?? ""}>
+          {sky.controlTarget && <strong className="control-label ellipsis"><bdi>{sky.controlTarget}</bdi></strong>}
+          {api.capabilities.windows && !sky.controlTarget && !sky.paused ? sky.message : line ?? "Skydive"}
+        </div>
         {s.share.kind !== "none" && (
           <span className="cap-tag" title={tr("正在发给 Azure 上的 GPT-Live（设置里有完整说明）", "Being sent to GPT-Live on Azure (details in Settings)")}>{s.share.kind === "camera" ? tr("摄像头", "Camera") : tr("屏幕", "Screen")} → Azure</span>
         )}
         <span className="cap-tag mode" title={tr("操作方式（在设置里改）", "Act mode (change it in Settings)")}>{({ background: tr("后台", "Background"), drive: tr("前台", "Foreground"), dryRun: tr("演练", "Rehearse"), guide: tr("引导", "Guide") })[s.settings.skydiveActMode ?? "background"]}</span>
         {api.capabilities.windows && <button className="cap-btn" style={{ width: "auto", paddingInline: 6 }} onClick={() => void api.skydive(sky.paused ? "resume" : "pause")}>{sky.paused ? tr("继续", "Resume") : tr("暂停", "Pause")}</button>}
+        {sky.controlTarget && <button className="cap-btn control-action" onClick={() => void api.skydive("revoke")}>{tr("撤销授权", "Revoke control")}</button>}
+        {!sky.controlTarget && sky.canRequestControl && !sky.paused && <button className="cap-btn control-action" onClick={() => void api.skydive("control")}>{tr("授权操作", "Allow control")}</button>}
         <button className="cap-btn" title={tr("麦克风", "Microphone")} onClick={() => void api.skydive("toggleMic")}><Icon name="mic" size={16} /></button>
         <button className="cap-btn" title={tr("打开主窗口", "Open the main window")} onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
         <button className="cap-btn stop" title={api.capabilities.windows ? tr("停止 Skydive（连按两次 Esc）", "Stop Skydive (press Esc twice)") : tr(`停止 Skydive（${s.settings.skydiveShortcut} 或 Esc）`, `Stop Skydive (${s.settings.skydiveShortcut} or Esc)`)} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
       </div>
-      {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} auto={Boolean(confirm.auto)} />}
+      {confirm && <ConfirmBar key={confirm.id} id={confirm.id} text={confirm.text} expiresAt={confirm.expiresAt} auto={Boolean(confirm.auto)} />}
       {approval && (
         <div className="capsule-approval">
           <Detail text={`${approval.title}${approval.risk ? tr(` · 风险 ${approval.risk}`, ` · risk ${approval.risk}`) : ""}`} />

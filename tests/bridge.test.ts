@@ -44,6 +44,45 @@ const started = (id: string) => ({ type: "session.started", session: { id } });
 const delegation = (id: string) => ({ type: "session.delegation.created", delegation: { id, type: "delegation", target: "client" } });
 
 describe("DelegationBridge", () => {
+  it("reports the approved Windows task to the original delegation without including unrelated speech", async () => {
+    const h = harness({ desktopEpoch: () => 1 });
+    h.ev("s1", started("s1"));
+    h.user("s1", "private earlier request");
+    h.ev("s1", { type: "session.output_transcript.delta", delta: "ack" });
+    await h.bridge.runTask("Write a recursive sum in Python", "coding");
+    expect(h.turns[0]?.text).not.toContain("private earlier request");
+    expect(h.sent.at(-1)).toMatchObject({ delegation_id: "coding", content: expect.stringContaining("已开始") });
+    const task = h.bridge.task!;
+    await h.bridge.addToTask(task.id, "Sum from 1 to 100", "range");
+    expect(h.steers).toHaveLength(1);
+    h.bridge.handleCodexNotification("item/completed", { threadId: task.threadId, turnId: task.turnId, item: { type: "agentMessage", text: "5050" } });
+    h.bridge.handleCodexNotification("turn/completed", { threadId: task.threadId, turn: { id: task.turnId, status: "completed" } });
+    expect(h.sent.at(-1)).toMatchObject({ delegation_id: "coding", content: expect.stringContaining("5050") });
+    await h.bridge.addToTask(task.id, "Too late", "late");
+    expect(h.sent.at(-1)).toMatchObject({ delegation_id: "late", content: expect.stringContaining("没有创建新任务") });
+    expect(h.turns).toHaveLength(1);
+    expect(h.steers).toHaveLength(1);
+  });
+
+  it("does not steer a Codex task or replay pending words across desktop permission changes", async () => {
+    let epoch = 1;
+    const intercepted: string[] = [];
+    const h = harness({ autoRoute: () => true, desktopEpoch: () => epoch,
+      intercept: async text => { intercepted.push(text); return { desktop: "sharing" }; } });
+    h.ev("s1", started("s1"));
+    await h.bridge.runTask("Review project");
+    await h.bridge.submitText("Type in this window");
+    h.user("s1", "Delete");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    const stale = h.bridge.submitText("Change the name");
+    epoch++;
+    await stale;
+    expect(intercepted).toEqual(["Type in this window", "Delete"]);
+    expect(h.steers).toEqual([]);
+    expect(h.turns).toHaveLength(1);
+  });
+
   it("starts one Codex turn per delegation, using the transcript, and silences the auto-acknowledgement first", async () => {
     const h = harness();
     h.ev("s1", started("s1"));
@@ -317,6 +356,75 @@ describe("DelegationBridge", () => {
       expect(h.turns).toHaveLength(0);
       expect(h.sent.some((m) => m.delegation_id === "d1" && /直接完成/.test(m.content))).toBe(true);
     });
+  });
+
+  it("waits for the second app in a Windows command even if delegation arrives during a pause", async () => {
+    let now = 1000;
+    const offered: string[] = [];
+    const h = harness({ now: () => now, autoRoute: () => true, desktopEpoch: () => 1, autoRouteAtTurnEnd: () => true,
+      sleep: async ms => {
+        now += ms;
+        if (now === 1900) h.user("s1", " and Excel side by side");
+      },
+      intercept: async text => { offered.push(text); return { desktop: "pending" }; },
+    });
+    await withTimers(async () => {
+      h.ev("s1", started("s1"));
+      h.user("s1", "Open Edge");
+      h.ev("s1", delegation("pair"));
+      await h.flush();
+    });
+    expect(offered).toEqual(["Open Edge and Excel side by side"]);
+  });
+
+  it("reports all eight paused Windows delegations without claiming completion or starting Codex", async () => {
+    const h = harness({ autoRoute: () => true, intercept: async () => ({ desktop: "paused" }) });
+    await withTimers(async () => {
+      h.ev("s1", started("s1"));
+      for (let i = 1; i <= 8; i++) {
+        h.user("s1", "请打开记事本");
+        h.ev("s1", delegation(`d${i}`));
+        await h.flush();
+        expect(h.sent.at(-1)).toMatchObject({ type: "session.commentary.append", delegation_id: `d${i}`, content: expect.stringContaining("已暂停") });
+      }
+    });
+    expect(h.turns).toHaveLength(0);
+    expect(h.sent.some(m => /完成|已执行/.test(m.content))).toBe(false);
+  });
+
+  it("relays the fixed Windows reason without sending private local details to Live", () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.bridge.desktopFeedback("mousePaused", "d1", "Private window");
+    h.bridge.desktopFeedback("unsupported", "d2", "Private control");
+    expect(h.sent[0]).toMatchObject({ delegation_id: "d1", content: expect.stringContaining("鼠标移动") });
+    expect(h.sent[1]).toMatchObject({ delegation_id: "d2", content: expect.stringContaining("不支持") });
+    expect(JSON.stringify(h.sent)).not.toContain("Private");
+  });
+
+  it("keeps Windows acceptance and approval quiet, and reports confirmation and outcome without UI data or instructions", async () => {
+    const h = harness({ autoRoute: () => true, intercept: async (_text, _input, id) => {
+      expect(id).toBe("d1");
+      return { desktop: "pending" };
+    } });
+    await withTimers(async () => {
+      h.ev("s1", started("s1"));
+      h.user("s1", "点击发票预览");
+      h.ev("s1", delegation("d1"));
+      await h.flush();
+    });
+    h.bridge.desktopFeedback("confirm", "d1", "发票预览");
+    h.bridge.desktopFeedback("approved", "answer");
+    h.bridge.desktopFeedback("unverified", "d1", "请核对发票预览");
+    expect(h.sent.map(m => m.type)).toEqual([
+      "session.thinking.append", "session.thinking.append", "session.commentary.append",
+      "session.thinking.append", "session.commentary.append",
+    ]);
+    expect(h.sent[2].content).toContain("悬浮栏");
+    expect(h.sent.at(-1)).toMatchObject({ delegation_id: "d1", content: expect.stringContaining("未能核实") });
+    expect(JSON.stringify(h.sent)).not.toMatch(/发票预览|直接完成|已执行并核实/);
+    expect(h.bridge.transcriptEntries.at(-1)?.text).toBe("请核对发票预览");
+    expect(h.turns).toHaveLength(0);
   });
 
   it("Skydive intercept: not offered while a Codex task runs (follow-ups steer it)", async () => {

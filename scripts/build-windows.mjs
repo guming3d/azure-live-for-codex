@@ -14,5 +14,6 @@ execFileSync(path.join(framework, "csc.exe"), [
   "/reference:System.Web.Extensions.dll",
   ...(fixture ? ["/define:FIXTURE", "/main:Fixture", "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll"] : []),
   `/out:${path.join(output, name + ".exe")}`,
-  path.join("native", "alc-input.cs"), ...(fixture ? [path.join("native", "alc-fixture.cs")] : []),
+  path.join("native", "alc-input.cs"), path.join("native", "alc-desktop.cs"),
+  ...(fixture ? [path.join("native", "alc-fixture.cs")] : []),
 ], { stdio: "inherit" });

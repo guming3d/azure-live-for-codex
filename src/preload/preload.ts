@@ -35,7 +35,10 @@ const api: RendererApi = {
   keyframeResult: (reqId, dataUrl) => ipcRenderer.send(IPC.keyframeResult, reqId, dataUrl),
   e2eAudio: () => ipcRenderer.invoke(IPC.e2eAudio),
   onShortcut: (cb) => on(IPC.shortcut, cb),
-  skydive: (cmd, source) => ipcRenderer.invoke(IPC.skydive, cmd, source),
+  skydive: (cmd, source) => process.platform === "win32" && cmd === "confirm" && !navigator.userActivation.isActive
+    ? Promise.resolve() : ipcRenderer.invoke(IPC.skydive, cmd, source),
+  decideControl: (decision) => decision.choice === "share" || navigator.userActivation.isActive
+    ? ipcRenderer.invoke(IPC.decideControl, decision) : Promise.resolve(),
   createPreviewSession: (req) => ipcRenderer.invoke(IPC.previewSession, req),
   onUiCommand: (cb) => on(IPC.uiCommand, cb),
   onOverlay: (cb) => on(IPC.overlay, cb),

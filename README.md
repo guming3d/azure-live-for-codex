@@ -129,9 +129,19 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 3. Choose a project. Type a task for Codex, or start a voice call and use **+** to share a window, camera or display. Sharing alone does not enable control.
 4. For **Skydive**, configure a planner deployment on the same Azure resource (default `gpt-6.1-terra`). Click **Skydive** at the bottom left or press **Ctrl+Alt+Space**, then choose a display. This starts voice and shares the whole display. Hide sensitive information first: there is no automatic masking on Windows.
 
-Use the floating bar to pause or stop. Switching to a camera or window pauses control. Press **Esc twice** within one second to stop control, sharing and voice. Windows uses UI Automation, not arbitrary screen coordinates. App support varies; the Office actions require desktop Excel or Word and create new, unsaved documents only.
+5. **Sharing does not grant control.** Ask Skydive to do something or click **Allow control**. Keep **Share only**, or choose **Control one window** or **Control this display**. Approve just the pending request with **Allow once**, or choose **Allow for this session**. To disable requests, set **Settings → Skydive → Computer control** to **Never**.
 
-`npm run test:win` checks the ZIP, a local WebRTC call and a test window without Azure. Add `-- --with-codex` to check native Codex startup.
+With **Control this display**, try “Put Edge on the left and Excel on the right.” Skydive can launch supported apps, switch, minimize, maximize and restore windows, open Start, and work across apps. Opening Display, Sound or Bluetooth settings requires **Run** and does not change settings. For a transfer, review the source, destination and proposed content before clicking **Run**. Typing, shortcuts and sensitive steps also require a click, never a spoken yes.
+
+For Outlook, say “Open Outlook” and answer “new” or “classic” if asked. The helper can only open or switch to Outlook. It does not read window titles, inspect messages or send mail. Anything visible on the shared display is still visible to GPT-Live.
+
+Say “Give Codex a coding task,” then describe the task and add details. Review the combined request and click **Run**. Saying “yes” cannot approve it. For supported display actions, “Use Codex to switch to Edge” requests a read-only proposal from Codex. Only the Windows helper acts, and only if the proposal matches your request. Terminal and free mouse movement are not supported.
+
+**Pause** discards the current request. Moving the mouse during input pauses control, but moving it while waiting for a window does not. Select **Resume** and repeat the request. **Revoke control** keeps voice and video on. Changing the shared source ends the grant. **Stop** or **Esc twice** in one second ends Skydive, sharing and voice.
+
+Windows uses UI Automation and, in Foreground mode, restricted keys in the focused window. The planner receives controls, visible text and notes from selected windows, plus eligible window titles in display mode. No planner screenshots, arbitrary clicks, elevated windows or password fields. Office actions require desktop Excel or Word and create new, unsaved documents only.
+
+`npm run test:win` checks the ZIP, a local WebRTC call and a test window without Azure. Add `-- --with-codex` to test the native Codex App Server with local model responses.
 
 ### macOS
 

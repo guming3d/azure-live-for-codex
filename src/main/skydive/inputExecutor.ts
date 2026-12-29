@@ -6,7 +6,7 @@ import readline from "node:readline";
 export class InputExecutor {
   private child: ChildProcessWithoutNullStreams | null = null;
   private queue: ((r: any) => void)[] = [];
-  private listeners: ((ev: { event: string }) => void)[] = [];
+  private listeners: ((ev: { event: string; scope?: string }) => void)[] = [];
   /** Bumped each time the helper is (re)started: a restarted helper has no watcher running. */
   spawns = 0;
 
@@ -74,7 +74,7 @@ export class InputExecutor {
     this.child.stdin.write(JSON.stringify(cmd) + "\n");
   }
 
-  onEvent(f: (ev: { event: string }) => void): void {
+  onEvent(f: (ev: { event: string; scope?: string }) => void): void {
     this.listeners.push(f);
   }
 

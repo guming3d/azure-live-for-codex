@@ -168,6 +168,13 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* ---- dialogs ---- */
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; z-index: 30; }
+.control-request { max-height: 18vh; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.control-scopes { flex-wrap: wrap; gap: 16px; }
+.control-scopes label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.control-scopes input { margin: 0; }
+.dialog .control-target { display: block; width: 100%; max-width: 100%; margin-top: 8px; }
+.control-label { display: block; }
+.capsule .control-action { width: auto; padding-inline: 6px; border-radius: 6px; }
 .dialog { background: var(--bg); border-radius: 18px; padding: 18px 20px 20px; width: min(520px, 92vw); max-height: 86vh; overflow: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); display: grid; gap: 12px; }
 .dialog.wide { width: min(900px, 94vw); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; }
