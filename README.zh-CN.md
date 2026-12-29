@@ -96,12 +96,14 @@
 | `gpt-6.1-terra` | Azure | 规划模型：每看一次屏幕写几行 |
 | Codex 自己的模型 | Azure，由 Codex 调用 | 重活；要操作界面时用 Computer Use 兜底 |
 
+图和表里的“应用”就是这个 app 自己的代码：不用模型，按固定规则判断（固定说法、重活字样、撤不回之前的检查）。
+
 ### 一句话交给谁
 
 没开 Skydive 时由 gpt-live 判断：自己答，还是委托给 Codex（打字一律交给 Codex）。开着 Skydive 时，应用接过每一句话，分三步决定：
 
 1. **是固定说法吗**（“打开 X”“下一页”）？直接做，不用模型，约 0.3 秒。
-2. **有重活字样吗**（代码、测试、脚本、git、上网）？按规则直接交给 Codex。
+2. **有重活字样吗**（代码、测试、脚本、git、上网）？直接交给 Codex（应用，不用模型）。
 3. 其余的由 **jev-latest 四选一**：
 
 | 它选 | 谁来做 | 怎么做 | 做不成时 |
@@ -161,7 +163,7 @@
 | 截取目标窗口（约 0.15 秒） | ScreenCaptureKit |
 | 发现连按两次 Esc、你接管 | 只监听的事件钩子（`CGEventTap`） |
 
-为什么不用 AppleScript 或 Codex 的 Computer Use：界面脚本读一个窗口要几秒，而且只能往前台应用打字；Computer Use 每一步都要过模型（5–14 秒）。`alc-input` 一步只要几毫秒，动手前还会再核对一次元素（密码框直接拒绝）。快捷动作（日历、邮件、备忘录、访达、Excel、文本文件）是主进程用 `osascript` 跑的 AppleScript。
+为什么不用 AppleScript 或 Codex 的 Computer Use：界面脚本读一个窗口要几秒，而且只能往前台应用打字；Computer Use 每一步都要过模型（5–14 秒）。`alc-input` 一步只要几毫秒，动手前还会再核对一次元素（密码框直接拒绝）。快捷动作（日历、邮件、备忘录、访达、Excel、文本文件）是应用用 `osascript` 跑的 AppleScript。
 
 路线和一个语音任务的完整时序：[架构与路由](docs/ARCHITECTURE.md)。
 

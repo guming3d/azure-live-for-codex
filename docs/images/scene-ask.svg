@@ -183,7 +183,7 @@
 <g filter="url(#sh)"><rect x="40" y="1210" width="1120" height="126" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1240" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">要点</text>
 <circle cx="66" cy="1265" r="4" fill="#0078d4"/>
-<text x="80" y="1270" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">密钥只在主进程：窗口进程只管 SDP 和音视频，会话由主进程向 Azure 创建（GPT-Live 没有临时密钥）。</text>
+<text x="80" y="1270" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">密钥只在应用里，不进窗口：会话由应用向 Azure 创建，窗口只管 SDP 和音视频（GPT-Live 没有临时密钥）。</text>
 <circle cx="66" cy="1291" r="4" fill="#0078d4"/>
 <text x="80" y="1296" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">会话靠输入音频推进：没有音频包约 15 秒就过期，所以静音时也一直发一条静音音轨。</text>
 <circle cx="66" cy="1317" r="4" fill="#0078d4"/>

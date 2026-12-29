@@ -45,7 +45,7 @@
 <g filter="url(#sh)"><rect x="533" y="160" width="205" height="96" rx="14" fill="#ffffff"/></g>
 <rect x="533" y="160" width="205" height="6" rx="3" fill="#0078d4"/>
 <path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" transform="translate(545,176) scale(0.8333333333333334)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="573" y="192" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Hub</text>
+<text x="573" y="192" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Dispatch</text>
 <text x="547" y="216" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">tasks, follow-ups, stop</text>
 <text x="547" y="236" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">asks first if irreversible</text>
 <g filter="url(#sh)"><rect x="312" y="290" width="426" height="120" rx="14" fill="#ffffff"/></g>
@@ -148,7 +148,7 @@
 <polygon points="420,763.0 540.0,818 420,873.0 300.0,818" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="420" y="807" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Heavy-work words?</text>
 <text x="420" y="825" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">code, tests, the web</text>
-<text x="420" y="843" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">rules, no model</text>
+<text x="420" y="843" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app's rules</text>
 <g filter="url(#sh)"><polygon points="760,763.0 900.0,818 760,873.0 620.0,818" fill="#ffffff"/></g>
 <polygon points="760,763.0 900.0,818 760,873.0 620.0,818" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="760" y="807" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who takes it?</text>
@@ -211,8 +211,8 @@
 <text x="60" y="1110" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision points: who decides what</text>
 <circle cx="72" cy="1135" r="10" fill="#7a8594"/>
 <text x="72" y="1139" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">0</text>
-<text x="94" y="1140" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the router: rules + jev-latest</text>
-<text x="270" y="1140" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">who takes it: gpt-live / gpt-realtime / terra / Codex (Skydive off: gpt-live decides)</text>
+<text x="94" y="1140" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the router</text>
+<text x="270" y="1140" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app's rules, then jev-latest: gpt-live / gpt-realtime / terra / Codex (Skydive off: gpt-live)</text>
 <circle cx="72" cy="1163" r="10" fill="#0078d4"/>
 <text x="72" y="1167" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">1</text>
 <text x="94" y="1168" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>

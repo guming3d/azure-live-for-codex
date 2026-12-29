@@ -98,12 +98,14 @@ Act modes (Settings → Skydive): **Background** (default; doesn't switch the fr
 | `gpt-6.1-terra` | Azure | The planner: a few lines per look at the screen |
 | Codex's own models | Azure, through Codex | Heavy work, with Computer Use as the last resort |
 
+"The app" in the diagrams and tables is this app's own code: no model, fixed rules (fixed phrases, heavy-work words, the checks before anything that can't be undone).
+
 ### Who takes a request
 
 With Skydive off, gpt-live decides: it answers, or delegates to Codex (typing always goes to Codex). With Skydive on, the app takes every sentence and decides in three steps:
 
 1. **A fixed phrase** ("open X", "next slide")? Done at once, no model, ~0.3 s.
-2. **Heavy-work words** (code, tests, scripts, git, the web)? Straight to Codex, by rule.
+2. **Heavy-work words** (code, tests, scripts, git, the web)? Straight to Codex (the app, no model).
 3. Otherwise **jev-latest picks one of four**:
 
 | It picks | Who does it | How | If it can't |
@@ -163,7 +165,7 @@ The **Operator** in the diagrams is `alc-input` (alc = **A**zure **L**ive for **
 | Captures the target window (~0.15 s) | ScreenCaptureKit |
 | Notices Esc twice and you taking over | a listen-only event tap (`CGEventTap`) |
 
-Why not AppleScript or Codex's Computer Use: UI scripting takes seconds to read a window and only types into the front app; Computer Use goes through a model for each step (5–14 s). An `alc-input` step takes milliseconds, and it re-checks the element (and refuses password fields) right before acting. Shortcut actions (Calendar, Mail, Notes, Finder, Excel, text files) are AppleScript run with `osascript`.
+Why not AppleScript or Codex's Computer Use: UI scripting takes seconds to read a window and only types into the front app; Computer Use goes through a model for each step (5–14 s). An `alc-input` step takes milliseconds, and it re-checks the element (and refuses password fields) right before acting. Shortcut actions (Calendar, Mail, Notes, Finder, Excel, text files) are AppleScript the app runs with `osascript`.
 
 More on routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
 

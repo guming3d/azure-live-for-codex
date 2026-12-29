@@ -95,7 +95,7 @@
 <polygon points="420,453.0 540.0,508 420,563.0 300.0,508" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="420" y="497" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">有重活字样吗？</text>
 <text x="420" y="515" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">项目、测试、脚本、上网</text>
-<text x="420" y="533" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规则，不用模型</text>
+<text x="420" y="533" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用的规则，不用模型</text>
 <g filter="url(#sh)"><polygon points="760,453.0 900.0,508 760,563.0 620.0,508" fill="#ffffff"/></g>
 <polygon points="760,453.0 900.0,508 760,563.0 620.0,508" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="760" y="497" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给谁？</text>

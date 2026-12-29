@@ -174,7 +174,7 @@
 <text x="760" y="1012" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">—</text>
 <rect x="56" y="1024" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="1042" font-size="12.5" font-weight="700" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The gate on every line</text>
-<text x="330" y="1042" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app: button names, keys, focus</text>
+<text x="330" y="1042" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app, no model: button names, keys, focus</text>
 <text x="760" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">—</text>
 <rect x="56" y="1054" width="1088" height="26" rx="6" fill="#ffffff"/>
 <text x="66" y="1072" font-size="12.5" font-weight="700" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The capsule's confirmation</text>

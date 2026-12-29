@@ -364,9 +364,9 @@ OVERVIEW = {
                h1="Azure Live for Codex 总览", sub="你和它说话；它直接回答，或在你的应用里做完，或交给本机 Codex。每个场景的细节见下面 1–5 各自的图",
                you="你", you_l=["说话、打字", "共享窗口 / 桌面", "听回答"],
                call="实时通话", call_l=["声音和画面 → WebRTC"],
-               hub="调度中枢", hub_l=["拼出任务、插话、停止", "撤不回的先问你"],
+               hub="调度", hub_l=["拼出任务、插话、停止", "撤不回的先问你"],
                sky="Skydive", sky_l=["路由器（规则 + 决策模型）选谁来接", "即时指令、规划循环、完成检查"],
-               helper="操作助手（alc-input）", helper_l=["app 自带的原生小程序：在你的", "应用里点击、输入、读界面、截图"],
+               helper="操作助手（alc-input）", helper_l=["应用自带的原生小程序：在你的", "应用里点击、输入、读界面、截图"],
                apps="你的应用", apps_l=["日历、邮件、访达", "Safari、Excel……"],
                azure="Azure OpenAI（你的资源）", ts="TypeSafe（可选）", codex="Codex（本机）",
                m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra", "规划：一行一行写操作"),
@@ -377,7 +377,7 @@ OVERVIEW = {
                h1="Azure Live for Codex at a glance", sub="You talk to it; it answers, finishes the job in your app, or hands it to Codex on your Mac. Scenes 1–5 each have their own diagram",
                you="You", you_l=["speak, type", "share a window / desktop", "hear the answer"],
                call="Live call", call_l=["voice, screen → WebRTC"],
-               hub="Hub", hub_l=["tasks, follow-ups, stop", "asks first if irreversible"],
+               hub="Dispatch", hub_l=["tasks, follow-ups, stop", "asks first if irreversible"],
                sky="Skydive", sky_l=["the router picks who takes it", "instant commands, planner, done check"],
                helper="Operator (alc-input)", helper_l=["the app's native helper: clicks,", "types, reads and captures your apps"],
                apps="Your apps", apps_l=["Calendar, Mail, Finder", "Safari, Excel, …"],
@@ -396,7 +396,7 @@ def router_fan(g, y, tr, here=None, entry=True):
     if entry:
         node(g, 60, cy - 45, 190, 90, tr("一句话", "A request"), [tr("说完或打完", "spoken or typed"), tr("已转成文字", "already text")], OR, ORS, icon="chat")
         arrow(g, f"M250,{cy} H300", OR)
-    diamond(g, 420, cy, 240, 110, [tr("有重活字样吗？", "Heavy-work words?"), tr("项目、测试、脚本、上网", "code, tests, the web")], TS, tr("规则，不用模型", "rules, no model"))
+    diamond(g, 420, cy, 240, 110, [tr("有重活字样吗？", "Heavy-work words?"), tr("项目、测试、脚本、上网", "code, tests, the web")], TS, tr("应用的规则，不用模型", "the app's rules"))
     diamond(g, 760, cy, 280, 110, [tr("交给谁？", "Who takes it?"), tr("四选一", "one of four")], TS, "jev-latest")
     arrow(g, f"M540,{cy} H620", TS, tr("否", "no"), 580, cy - 12)
     arrow(g, f"M420,{cy - 55} V{y + 52} H1110 V{y + 215}", CX, tr("是：直接交 Codex", "yes: straight to Codex"), 960, y + 52)
@@ -463,7 +463,7 @@ def overview(lang):
     for n, (x, y, c) in enumerate([(1118, 176, AZ), (712, 314, OR), (1118, 254, SK), (1118, 480, TS), (712, 182, OR), (790, 518, CX), (1118, 637, CX)], 1):
         g.badge(x, y, str(n), c)
     rows = [
-        (MUTED, tt("路由器：规则 + jev-latest", "the router: rules + jev-latest"), tt("谁来接：gpt-live 回答 / gpt-realtime 一步 / terra 规划 / Codex（没开 Skydive 时由 gpt-live 判断）", "who takes it: gpt-live / gpt-realtime / terra / Codex (Skydive off: gpt-live decides)")),
+        (MUTED, tt("路由器", "the router"), tt("先看应用的规则，再问 jev-latest：gpt-live / gpt-realtime / terra / Codex（没开 Skydive 时由 gpt-live 判断）", "the app's rules, then jev-latest: gpt-live / gpt-realtime / terra / Codex (Skydive off: gpt-live)")),
         (AZ, tt("gpt-live-1.2", "gpt-live-1.2"), tt("（没开 Skydive 时）自己回答，还是委托给 Codex", "(Skydive off) answer itself, or delegate to Codex")),
         (OR, tt("应用，不用模型", "the app, no model"), tt("是不是即时指令（“打开 X”“下一页”）；是就直接做", "an instant command (\"open X\", \"next slide\")? then done at once")),
         (SK, "gpt-6.1-terra", tt("看截图写下一行（操作助手执行）、直接回答，或写 handoff", "the next line from the screenshot (the Operator runs it), an answer, or handoff")),
@@ -569,7 +569,7 @@ def scene_ask():
         (t("打字（普通模式）", "Typing (normal mode)"), t("codex app-server 在跑（直接交给 Codex）", "codex app-server running (goes to Codex)"), t("提示 Codex 没准备好", "Codex not ready is shown")),
     ], AZ)
     ns = [
-        t("密钥只在主进程：窗口进程只管 SDP 和音视频，会话由主进程向 Azure 创建（GPT-Live 没有临时密钥）。", "The key stays in the main process: the window handles only SDP and media; the main process creates the session (no ephemeral keys)."),
+        t("密钥只在应用里，不进窗口：会话由应用向 Azure 创建，窗口只管 SDP 和音视频（GPT-Live 没有临时密钥）。", "The key stays in the app, never in the window: the app creates the session; the window handles only SDP and media (no ephemeral keys)."),
         t("会话靠输入音频推进：没有音频包约 15 秒就过期，所以静音时也一直发一条静音音轨。", "The session runs on input audio: with none it expires after ~15 s, so a silent track is sent while muted."),
         t("共享时委托给 Codex，会附上一张高清截图：实时视频被压缩，小字和数字以截图为准。", "A delegation while sharing carries a full-resolution screenshot: the live video is compressed, small text is read from it."),
     ]
@@ -706,8 +706,8 @@ def scene_risky():
         (t("改文件里的一行", "Editing a line in a file"), t("不算删除，不问", "not deleting, no question"), CX),
     ])
     y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
-        (t("请求级确认", "The request check"), t("应用自己判断，不用模型：请求里的字样", "the app, no model: words in the request"), t("—", "—")),
-        (t("每一行的安全关", "The gate on every line"), t("应用自己判断：按钮名、快捷键、焦点", "the app: button names, keys, focus"), t("—", "—")),
+        (t("请求级确认", "The request check"), t("应用，不用模型：请求里的字样", "the app, no model: words in the request"), t("—", "—")),
+        (t("每一行的安全关", "The gate on every line"), t("应用，不用模型：按钮名、快捷键、焦点", "the app, no model: button names, keys, focus"), t("—", "—")),
         (t("胶囊上的确认", "The capsule's confirmation"), t("Skydive 开着；说“确认”要通话开着", "Skydive on; a spoken confirm needs a call"), t("点按钮或打字确认", "click or type instead")),
         (t("3 秒倒计时", "The 3 s countdown"), t("只用于发消息、发邮件", "only for sending a message or mail"), t("其余要明确说“确认”", "the rest need a clear confirm")),
         (t("Codex 的审批", "Codex's approvals"), t("设置 → Codex：允许操作电脑、文件权限", "Settings → Codex: computer use, file access"), t("未允许操作电脑：这类请求被拒绝", "computer use off: such calls declined")),
@@ -733,7 +733,7 @@ def scene_codex():
         (r[3], t("Codex 自己 + 你", "Codex itself + you"), t("撤不回的先问；审批按设置", "asks first if irreversible"), OR),
         (r[4], "gpt-live-1.2", t("结论压到 500 token 说出", "the result, ≤500 tokens"), AZ)])
     node(g, 40, y, 200, 160, t("你的请求", "Your request"), [t("“检查当前项目，", "\"Check this project,"), t("先不要改代码”", "don't change code yet\""), t("或 Skydive 交接过来", "or a Skydive hand-off")], OR, ORS, icon="chat")
-    node(g, 280, y, 240, 160, t("调度中枢（主进程）", "Hub (main process)"), [t("取 Live 还没答过的话", "what Live hasn't answered"), t("附上共享画面的截图", "a screenshot of the share"), t("前台文件所在的项目", "the front file's project"), t("撤不回的先问你", "asks first if irreversible")], AZ, AZS, icon="list")
+    node(g, 280, y, 240, 160, t("应用：拼出任务", "The app"), [t("取 Live 还没答过的话", "what Live hasn't answered"), t("附上共享画面的截图", "a screenshot of the share"), t("前台文件所在的项目", "the front file's project"), t("撤不回的先问你", "asks first if irreversible")], AZ, AZS, icon="list")
     node(g, 560, y, 280, 160, "codex app-server", [t("turn/start，沙盒按设置：", "turn/start, sandbox from Settings:"), t("只读 / 工作目录 / 完全访问", "read-only / folder / full access"), t("Computer Use 操作应用", "Computer Use in apps"), t("插话 steer，说停 interrupt", "follow-ups steer, stop interrupts")], CX, CXS, model=t("Codex 自己的模型", "Codex's own models"), icon="terminal")
     node(g, 880, y, 280, 160, t("结论交回 Live", "Result back to Live"), [t("压缩到 500 token 以内", "cut to 500 tokens"), t("gpt-live 用语音说出", "gpt-live says it"), t("完整内容在任务卡片里", "the full text is in the task card")], AZ, AZS, model="gpt-live-1.2", icon="speaker")
     arrow(g, f"M240,{y + 80} H280", OR)

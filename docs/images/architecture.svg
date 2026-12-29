@@ -45,7 +45,7 @@
 <g filter="url(#sh)"><rect x="533" y="160" width="205" height="96" rx="14" fill="#ffffff"/></g>
 <rect x="533" y="160" width="205" height="6" rx="3" fill="#0078d4"/>
 <path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" transform="translate(545,176) scale(0.8333333333333334)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="573" y="192" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">调度中枢</text>
+<text x="573" y="192" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">调度</text>
 <text x="547" y="216" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">拼出任务、插话、停止</text>
 <text x="547" y="236" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">撤不回的先问你</text>
 <g filter="url(#sh)"><rect x="312" y="290" width="426" height="120" rx="14" fill="#ffffff"/></g>
@@ -58,7 +58,7 @@
 <rect x="312" y="444" width="426" height="6" rx="3" fill="#6d3fd6"/>
 <path d="M13 3L5 13h6l-1 8 8-10h-6z" transform="translate(324,460) scale(0.8333333333333334)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="352" y="476" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">操作助手（alc-input）</text>
-<text x="326" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">app 自带的原生小程序：在你的</text>
+<text x="326" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用自带的原生小程序：在你的</text>
 <text x="326" y="520" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用里点击、输入、读界面、截图</text>
 <g filter="url(#sh)"><rect x="810" y="100" width="350" height="300" rx="16" fill="#ffffff"/></g>
 <path d="M810,116 a16,16 0 0 1 16,-16 h318 a16,16 0 0 1 16,16 v28 h-350 z" fill="url(#gaz)"/>
@@ -148,7 +148,7 @@
 <polygon points="420,763.0 540.0,818 420,873.0 300.0,818" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="420" y="807" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">有重活字样吗？</text>
 <text x="420" y="825" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">项目、测试、脚本、上网</text>
-<text x="420" y="843" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规则，不用模型</text>
+<text x="420" y="843" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用的规则，不用模型</text>
 <g filter="url(#sh)"><polygon points="760,763.0 900.0,818 760,873.0 620.0,818" fill="#ffffff"/></g>
 <polygon points="760,763.0 900.0,818 760,873.0 620.0,818" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="760" y="807" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给谁？</text>
@@ -211,8 +211,8 @@
 <text x="60" y="1110" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">决策点：谁决定、决定什么</text>
 <circle cx="72" cy="1135" r="10" fill="#7a8594"/>
 <text x="72" y="1139" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">0</text>
-<text x="94" y="1140" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器：规则 + jev-latest</text>
-<text x="270" y="1140" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">谁来接：gpt-live 回答 / gpt-realtime 一步 / terra 规划 / Codex（没开 Skydive 时由 gpt-live 判断）</text>
+<text x="94" y="1140" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器</text>
+<text x="270" y="1140" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">先看应用的规则，再问 jev-latest：gpt-live / gpt-realtime / terra / Codex（没开 Skydive 时由 gpt-live 判断）</text>
 <circle cx="72" cy="1163" r="10" fill="#0078d4"/>
 <text x="72" y="1167" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">1</text>
 <text x="94" y="1168" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>

@@ -183,7 +183,7 @@
 <g filter="url(#sh)"><rect x="40" y="1210" width="1120" height="126" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1240" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What matters</text>
 <circle cx="66" cy="1265" r="4" fill="#0078d4"/>
-<text x="80" y="1270" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The key stays in the main process: the window handles only SDP and media; the main process creates the session (no ephemeral keys).</text>
+<text x="80" y="1270" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The key stays in the app, never in the window: the app creates the session; the window handles only SDP and media (no ephemeral keys).</text>
 <circle cx="66" cy="1291" r="4" fill="#0078d4"/>
 <text x="80" y="1296" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The session runs on input audio: with none it expires after ~15 s, so a silent track is sent while muted.</text>
 <circle cx="66" cy="1317" r="4" fill="#0078d4"/>
