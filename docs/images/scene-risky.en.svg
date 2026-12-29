@@ -26,7 +26,7 @@
 <text x="52.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">words to text</text>
 <text x="211.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="231" y="100" width="165" height="78" rx="12" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.5"/>
-<text x="243.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② Sorts it</text>
+<text x="243.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② Checks the request</text>
 <text x="243.0" y="143" font-size="14" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app (request)</text>
 <text x="243.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">send / delete / pay?</text>
 <text x="402.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>

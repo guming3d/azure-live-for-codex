@@ -473,7 +473,7 @@ def chain(g, y, cells):
 
 ROLES = lambda: [t("① 谁先收到", "① Receives it"), t("② 谁判断", "② Decides"), t("③ 谁执行", "③ Does it"), t("④ 谁检查", "④ Checks"), t("⑤ 谁告诉你", "⑤ Tells you")]
 # Skydive: the planner plans, the Operator does it (owner, 2026-12-29: "terra does it" was wrong).
-ROLES6 = lambda: [t("① 谁先收到", "① Receives it"), t("② 谁分流", "② Sorts it"), t("③ 谁计划", "③ Plans"), t("④ 谁执行", "④ Does it"), t("⑤ 谁检查", "⑤ Checks"), t("⑥ 谁告诉你", "⑥ Tells you")]
+ROLES6 = lambda second: [t("① 谁先收到", "① Receives it"), second, t("③ 谁计划", "③ Plans"), t("④ 谁执行", "④ Does it"), t("⑤ 谁检查", "⑤ Checks"), t("⑥ 谁告诉你", "⑥ Tells you")]
 
 
 def scene_ask():
@@ -529,10 +529,10 @@ def scene_act():
     r = ROLES()
     g = Svg(1200, 1200, t("场景 2：在应用里做事", "Scene 2: act in an app"), t("gpt-live 转文字，应用接过整句；即时指令直接做，其余由 gpt-6.1-terra 一行一行做，jev-latest 检查，gpt-live 告诉你。", "gpt-live transcribes, the app takes the sentence; instant commands run directly, the rest gpt-6.1-terra does line by line, jev-latest checks, gpt-live tells you."))
     header(g, t("2. 在应用里做事：Skydive", "2. Act in an app: Skydive"), t("一个应用里的事，或先读一个应用、再在另一个应用里做；撤不回的那一步见场景 3", "Work in one app, or read one app and act in another; the step that can't be undone is scene 3"))
-    r = ROLES6()
+    r = ROLES6(t("② 谁选路线", "② Picks the route"))
     y = chain(g, 100, [
         (r[0], "gpt-live-1.2", t("把话转成文字", "words to text"), AZ),
-        (r[1], t("应用，不用模型", "the app, no model"), t("只看是不是固定说法", "a fixed phrase?"), OR),
+        (r[1], t("应用，不用模型", "the app, no model"), t("固定说法？否则进循环", "fixed phrase? or loop"), OR),
         (r[2], "gpt-6.1-terra", t("写下几行，或回答", "next lines / answer"), SK),
         (r[3], t("操作助手", "the Operator"), t("alc-input 调系统接口", "alc-input, macOS APIs"), SK),
         (r[4], "jev-latest → terra", t("做完了吗", "is it done?"), TS),
@@ -601,7 +601,7 @@ def scene_risky():
     r = ROLES()
     g = Svg(1200, 1000, t("场景 3：撤不回的事", "Scene 3: what can't be undone"), t("发送、删除、付款、登录：照样做到最后一步，停下在胶囊上问你。", "Send, delete, pay, log in: it goes as far as the last step and asks you on the capsule."))
     header(g, t("3. 撤不回的事：做到最后一步，先问你", "3. What can't be undone: up to the last step, then it asks"), t("发邮件、删文件、买东西、登录：前面的步骤照样做，撤不回的那一步停下来，在胶囊上等你一句话", "Sending, deleting, buying, logging in: the steps before run as usual; the one that can't be undone waits for your word"))
-    r = ROLES6()
+    r = ROLES6(t("② 谁先把关", "② Checks the request"))
     y = chain(g, 100, [
         (r[0], "gpt-live-1.2", t("把话转成文字", "words to text"), AZ),
         (r[1], t("应用（请求级）", "the app (request)"), t("有发送 / 删除 / 付款？", "send / delete / pay?"), OR),
