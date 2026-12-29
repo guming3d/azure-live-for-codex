@@ -94,14 +94,14 @@ It answers right away when it can; work in an app is done there and checked befo
 
 | Model | Where | What it does |
 |---|---|---|
-| `gpt-live-1.2` | Azure | Voice and screen in real time; answers what it can, delegates the rest |
+| `gpt-live-1.2` | Azure | Voice and screen in real time; answers what it can, delegates the rest. **Client delegation**: no background model is configured in the session; GPT-Live only signals "hand this off", and the app decides who does it (Skydive or Codex) |
 | `gpt-6.1-terra` | Azure | Skydive's planner: one line per look at the screen; names what is missing when the check is unsure |
 | `jev-latest` (decision model, optional) | TypeSafe | The done check: how likely the task is done, in about 0.3 s, text only |
 | `gpt-realtime-2.1` | Azure | Rehearse and Guide modes (and with the planner loop off): one step from the accessibility list |
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
 
-Which scene a request takes — decided in this order:
+Which scene a request takes, and which model decides, is chosen by the program (no model), in this order. With Skydive off, gpt-live decides; with Skydive on, the app takes every sentence itself and gpt-live only transcribes and speaks:
 
 | When | Who decides | Scene |
 |---|---|---|
@@ -110,7 +110,7 @@ Which scene a request takes — decided in this order:
 | Skydive off, typing | the app: always Codex | 4 |
 | Skydive on, a fixed phrase ("open X", "next slide") | the app, no model | 2 (instant) |
 | Skydive on, "in the background" / "in bulk" | the app, by the words | 4 |
-| Skydive on, anything else | gpt-6.1-terra in the planner loop: acts, answers, or writes handoff | 2 |
+| Skydive on, anything else (a question too) | gpt-6.1-terra in the planner loop: acts, answers from the screenshot, or writes handoff; gpt-live says the result | 2 |
 | A step that can't be undone (send, delete, pay, log in) | the app's checks on the request and on every line | 3 |
 | The planner can't finish (handoff, 12 turns / 110 s, an error) | the planner model or the app | 4 |
 | Inside Codex: Computer Use or its own tools | Codex's own model | 4 |
