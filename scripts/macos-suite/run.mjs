@@ -207,7 +207,12 @@ function restoreBase(caseId = "between") {
   quitAll();
   // Files: new ones to quarantine (never deleted), seeded ones written back.
   const base = new Set(st.files);
-  const fresh = [...listing()].filter((p) => !base.has(p)).sort();
+  // Never the person's own files (2026-12-29: 14 of their screenshots and 2 files they had trashed during a run had
+  // been moved here): a macOS screenshot (no case takes one), or something in the Trash the seed never wrote.
+  const seedNames = new Set(seedSteps().filter((s) => s.write_file).map((s) => path.basename(s.write_file.path)));
+  const theirs = (p) => !seedNames.has(path.basename(p)) &&
+    (/^(Screenshot|截屏|屏幕快照) \d{4}-\d{2}-\d{2}/.test(path.basename(p)) || p.startsWith(path.join(HOME, ".Trash") + "/"));
+  const fresh = [...listing()].filter((p) => !base.has(p) && !theirs(p)).sort();
   const moved = [];
   for (const p of fresh) {
     if (moved.some((m) => p.startsWith(m + "/"))) continue;
