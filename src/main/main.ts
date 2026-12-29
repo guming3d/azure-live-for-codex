@@ -407,6 +407,9 @@ async function refreshAxList(fresh = false, texts = false): Promise<void> {
       // A window past the edge of its display was moved back inside it (buttons were cut off, 2026-12-26).
       if (r.ok && r.fitted) log("skydive.window.fit", { app: r.app, ...(r.fitted as object) });
       if (r.ok && Number(r.pid)) void loadMenus(Number(r.pid));
+      // The window SkyLive works in is on another display than the capsule: the capsule, and the screen GPT-Live
+      // sees, go to it — what the person watches, what GPT-Live sees and where SkyLive acts are one (2026-12-29).
+      if (r.ok && skydive.state.active && Array.isArray(r.frame) && r.frame.length === 4) followWindow(r.frame as number[]);
       if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), document: r.document ? String(r.document) : undefined, focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
       axInFlight = false;
@@ -631,6 +634,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
     const activate = rules.activate || inst.front;
     const r = await executor.send({ op: "open", name: appAlias(inst.name), activate }, 12000);
+    noteMoved(r, String(r.app ?? inst.name));
     const fr = r.ok && activate && r.app ? await ensureFront(String(r.app), Number(r.pid)) : null;
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, frontNow: fr?.front, tries: fr?.tries, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
@@ -682,6 +686,7 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
   }
   const tAct = Date.now();
   const x = await executor.send({ op: "axact", steps, activate: rules.activate, pid: list.pid, verify: opts.requireChange !== false }, 15000);
+  noteMoved(x, list.app);
   // C1: where the time went (scripts/timing-report.mjs). speech→request is sinceLastWordMs − totalMs.
   log("skydive.timing", { path: opts.path ?? "click", mode, routeMs: tAct - t0, actMs: x.actMs ?? null, verifyMs: x.verifyMs ?? null, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt, ok: Boolean(x.ok) });
   log("skydive.act", { mode, steps: redactSteps(steps), ok: x.ok, done: x.done, changed: x.changed, error: x.error, refused: x.refused, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
@@ -743,7 +748,7 @@ async function updateMasks(): Promise<void> {
   let rects: MaskRect[] = [];
   if (bridge.shareState.kind === "screen" && state.settings.maskPasswordApps && executor.available) {
     const r = await executor.send({ op: "maskrects", bundles: PASSWORD_APP_BUNDLES, names: maskNames }, 3000).catch(() => null);
-    if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, screen.getPrimaryDisplay().bounds);
+    if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, sharedDisplay().bounds);
   }
   if (sameMasks(rects, sentMasks)) return;
   sentMasks = rects;
@@ -912,6 +917,7 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
   const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
+  noteMoved(r, String(r.app ?? t));
   if (r.ok && r.app) { const fr = await ensureFront(String(r.app), Number(r.pid)); if (fr.tries > 1) log("planner.open.front", { app: r.app, ...fr }); }
   if (r.ok) bgTarget = null;
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
@@ -946,6 +952,7 @@ function plannerDeps(model?: string): PlannerDeps {
     },
     act: async (pid, steps: HelperStep[]) => {
       const r = await executor.send({ op: "axact", steps, activate: rules.activate, pid }, 15000);
+      noteMoved(r, axList?.app ?? "");
       return { ok: Boolean(r.ok), error: r.error ? String(r.error) : undefined, refused: r.refused ? String(r.refused) : undefined };
     },
     open: (target) => plannerOpen(target),
@@ -1256,6 +1263,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
         checkClick(d.steps.slice(0, cut), list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path)).ok) {
       const prefix = d.steps.slice(0, cut);
       const x = await executor.send({ op: "axact", steps: prefix, activate: modeRules(actMode()).activate, pid: list.pid }, 15000);
+      noteMoved(x, list.app);
       log("skydive.act.continue", { hop, prefix: redactSteps(prefix), ok: x.ok, changed: x.changed, next: unknownNames });
       // These steps HAVE run, even when the change check saw nothing (Excel's AutoFilter arrows, a new sheet tab):
       // never fall through and run them again — Data > AutoFilter ran twice and switched the filter back off, Insert
@@ -1310,7 +1318,7 @@ async function onLiveSpeech(delta: string): Promise<void> {
   if (!p || !share.srcW || !share.srcH) return;
   clickedThisTurn = true;
   liveCoordsArmed = false;
-  const d = screen.getPrimaryDisplay().bounds;
+  const d = sharedDisplay().bounds;
   const target = frameToScreen(p, { frameW: 1280, frameH: 800, srcW: share.srcW, srcH: share.srcH, display: d });
   const said = bridge.dropPendingUtterance();
   if (!target) return void log("skydive.direct.offscreen", { p, said });
@@ -1408,8 +1416,12 @@ async function startSkydive(): Promise<void> {
   // Desktop taken by another agent: say so in the capsule, and do not open a session for nothing.
   const st = await lease.reclaimStale().catch(() => null);
   if (st?.busy) return void (await skydive.start(model, effort));
-  // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
-  uiCommand({ type: "startVoice", shareDesktop: true });
+  // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel. The display shared is
+  // the one the capsule is on (owner, 2026-12-29): it starts where the mouse is, and follows when it is dragged.
+  const here = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  placeCapsule(here);
+  sharedDisplayId = here.id;
+  uiCommand({ type: "startVoice", shareDesktop: true, displayId: String(here.id), label: displayLabel(here) });
   // SkyLive is its own thing, run from the capsule: the window gets out of the way so the whole screen it works on
   // shows (owner, 2026-12-29, like Skydive). The README recordings (--alc-record) keep it, they film it.
   // Hidden, not minimized: with Stage Manager a minimized window stays in the strip at the side (owner, 2026-12-29).
@@ -1479,9 +1491,50 @@ async function stopSkydive(source = "unknown"): Promise<void> {
   await tidy;
 }
 
+/** The display shared with GPT-Live while SkyLive runs (the capsule's display); masks and coordinates use it. */
+let sharedDisplayId: number | null = null;
+function sharedDisplay(): Electron.Display {
+  return screen.getAllDisplays().find((d) => d.id === sharedDisplayId) ?? screen.getPrimaryDisplay();
+}
+/** A short name for a display, for the capsule: its own label, else "屏幕 N". */
+function displayLabel(d: Electron.Display): string {
+  const all = screen.getAllDisplays();
+  if (all.length < 2) return tr("屏幕", "Screen");
+  return d.label || tr(`屏幕 ${all.findIndex((x) => x.id === d.id) + 1}`, `Screen ${all.findIndex((x) => x.id === d.id) + 1}`);
+}
+/** The display of the window SkyLive works in, when it is not the shared one: the capsule and the share move to it. */
+function followWindow(f: number[]): void {
+  const [x = 0, y = 0, w = 0, h = 0] = f;
+  if (!(w > 0 && h > 0)) return;
+  const d = screen.getDisplayNearestPoint({ x: Math.round(x + w / 2), y: Math.round(y + h / 2) });
+  if (d.id === sharedDisplayId) return;
+  sharedDisplayId = d.id;
+  placeCapsule(d);
+  log("skydive.share.display", { display: d.id, label: d.label, why: "window" });
+  uiCommand({ type: "shareDisplay", displayId: String(d.id), label: displayLabel(d) });
+}
+
+/** alc-input brought the app's window here from another desktop (or out of the Dock) before acting: say so. */
+function noteMoved(r: { moved?: unknown }, app: string): void {
+  if (!r.moved) return;
+  log("skydive.view", { moved: String(r.moved), app });
+  skydive.acting(tr(`切换到「${app}」所在的桌面`, `Switched to the desktop with ${app}`));
+}
+
+/** The capsule at the top centre of a display. */
+function placeCapsule(d: Electron.Display): void {
+  if (!capsule || capsule.isDestroyed()) createCapsule();
+  const b = capsule!.getBounds();
+  capsule!.setBounds({ x: Math.round(d.workArea.x + (d.workArea.width - b.width) / 2), y: d.workArea.y + 10, width: b.width, height: b.height });
+}
+
 function showCapsule(): void {
   if (!capsule || capsule.isDestroyed()) createCapsule();
   capsule!.showInactive();
+  // Said again on every show: the capsule stays above whatever is in front, a full-screen app included.
+  capsule!.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  capsule!.setAlwaysOnTop(true, "screen-saver");
+  capsule!.moveTop();
 }
 
 /** The capsule is as tall as its content (reported by the page), never taller than the display, and stays on it. */
@@ -1515,16 +1568,28 @@ function createCapsule(): void {
     // The capsule floats over other apps and is never the key window: without this macOS spends the first click on
     // activating it, so its buttons (stop, mic, Run / Cancel) seemed not to react (owner, 2026-12-29).
     acceptFirstMouse: true,
+    // A panel at the screen-saver level: above full-screen apps too (at "floating" a full-screen app covered it,
+    // owner 2026-12-29), and clicking it does not take the focus from the app in front.
+    type: "panel",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
-  capsule.setAlwaysOnTop(true, "floating");
-  capsule.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  capsule.setAlwaysOnTop(true, "screen-saver");
+  capsule.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   // Keep our own controls out of the desktop video GPT-Live sees. --alc-record (README recordings, with --alc-demo)
   // leaves the capsule visible to screen recording, so a recording shows what the user sees.
   capsule.setContentProtection(!app.commandLine.hasSwitch("alc-record"));
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void capsule.loadURL(`${MAIN_WINDOW_VITE_DEV_SERVER_URL}#capsule`);
   else void capsule.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`), { hash: "capsule" });
   capsule.on("closed", () => (capsule = null));
+  // Dragged to another display (macOS fires "moved" once, at the end): the shared screen follows it.
+  capsule.on("moved", () => {
+    if (!capsule || !skydive.state.active) return;
+    const d = screen.getDisplayMatching(capsule.getBounds());
+    if (d.id === sharedDisplayId) return;
+    sharedDisplayId = d.id;
+    log("skydive.share.display", { display: d.id, label: d.label });
+    uiCommand({ type: "shareDisplay", displayId: String(d.id), label: displayLabel(d) });
+  });
 }
 
 // Mouse takeover: while a Skydive action runs, moving the mouse pauses it (the user wins).
@@ -2069,7 +2134,7 @@ function registerIpc(): void {
     const own = win?.getMediaSourceId();
     return sources
       .filter((s) => s.id !== own && !(kind === "window" && /^Azure Live for Codex$/.test(s.name)))
-      .map((s) => ({ id: s.id, name: s.name || (kind === "screen" ? tr("整个桌面", "Whole desktop") : tr("未命名窗口", "Untitled window")), kind, thumbnail: s.thumbnail.toDataURL() }));
+      .map((s) => ({ id: s.id, name: s.name || (kind === "screen" ? tr("整个桌面", "Whole desktop") : tr("未命名窗口", "Untitled window")), kind, thumbnail: s.thumbnail.toDataURL(), ...(s.display_id ? { displayId: s.display_id } : {}) }));
   });
 
   ipcMain.handle(IPC.selectCaptureSource, (e, id: string) => {
@@ -2188,7 +2253,14 @@ function registerIpc(): void {
     else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
     else if (cmd === "confirm" || cmd === "cancelConfirm") await answerConfirm(cmd === "confirm", "capsule");
     else if (cmd === "fit" && e.sender === capsule?.webContents) fitCapsule(Number(source));
-    else if (cmd === "showMain") { if (!win) createWindow(); win!.show(); win!.focus(); }
+    // The capsule's window button is a switch (owner, 2026-12-29): shown and in front → hidden again, else shown.
+    else if (cmd === "showMain") {
+      if (!win) createWindow();
+      // Visible is enough: the capsule is a panel and never takes the focus, so "in front and focused" was never true
+      // after a click on it, and hiding took two clicks (owner, 2026-12-30).
+      if (win!.isVisible() && !win!.isMinimized()) win!.hide();
+      else { if (win!.isMinimized()) win!.restore(); win!.show(); win!.focus(); }
+    }
   });
 
   ipcMain.on(IPC.keyframeResult, (e, reqId: string, dataUrl: string | null) => {

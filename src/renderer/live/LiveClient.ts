@@ -40,6 +40,8 @@ export class LiveClient {
     return this.mixer?.maskCount ?? 0;
   }
   private shareKind: ShareKind = "none";
+  /** What is being shared now (none, a window, a screen, the camera). */
+  get sharing(): ShareKind { return this.shareKind; }
   private audioEl: HTMLAudioElement;
   /** Speakers stay silent for the whole session (E2E runs). */
   private baseMuted = false;

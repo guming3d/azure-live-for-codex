@@ -287,6 +287,8 @@ export interface CaptureSource {
   name: string;
   kind: "window" | "screen";
   thumbnail: string;
+  /** For a screen: the display it is (Electron's display id), to share the one the capsule is on. */
+  displayId?: string;
 }
 
 export type ApprovalDecision = "accept" | "acceptSession" | "decline";
@@ -346,7 +348,9 @@ export interface RendererApi {
 }
 
 export type UiCommand =
-  | { type: "startVoice"; shareDesktop: boolean }
+  | { type: "startVoice"; shareDesktop: boolean; displayId?: string; label?: string }
+  /** SkyLive: the capsule was dragged to another display; the shared screen follows it. */
+  | { type: "shareDisplay"; displayId: string; label: string }
   | { type: "endVoice" }
   | { type: "toggleMic" }
   | { type: "interrupt" }

@@ -222,12 +222,23 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .project .recent { padding-left: 38px; color: var(--soft); }
 .project .recent.active { color: var(--text); background: var(--active); }
 .side-footer { display: grid; gap: 8px; }
-.skydive-entry { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 8px 10px; color: var(--text); }
-.skydive-entry:hover { border-color: var(--accent); }
-.skydive-entry .icon { color: var(--accent); }
-.skydive-entry.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-.skydive-entry.on .icon { color: #fff; }
-.skydive-entry kbd { margin-left: auto; font: 11px ui-monospace, Menlo, monospace; color: inherit; opacity: 0.65; }
+/* The SkyLive entry: centred, the brand's weight and gradient, raised (owner, 2026-12-30: more prominent). */
+.skydive-entry { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%;
+  padding: 9px 12px; border: 0; border-radius: 12px; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #50e6ff -10%, #0078d4 50%, #243a5e 120%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 0 rgba(0, 0, 0, 0.18) inset, 0 6px 14px rgba(0, 92, 170, 0.35), 0 2px 4px rgba(0, 0, 0, 0.12);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease; }
+.skydive-entry:hover { transform: translateY(-1px); filter: brightness(1.06);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 -2px 0 rgba(0, 0, 0, 0.18) inset, 0 9px 18px rgba(0, 92, 170, 0.42), 0 3px 6px rgba(0, 0, 0, 0.14); }
+.skydive-entry:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 2px 6px rgba(0, 92, 170, 0.3); }
+.skydive-entry-row { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.skydive-entry .icon { color: #fff; }
+.skydive-entry-name { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.skydive-entry kbd { font: 11px ui-monospace, Menlo, monospace; color: #fff; opacity: 0.8; }
+.skydive-entry.on { background: linear-gradient(135deg, #0a5db8, #1b3f73 70%, #14243f); animation: skylive-on 2.4s ease-in-out infinite; }
+@keyframes skylive-on { 0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 0 0 0 rgba(80, 230, 255, 0.55), 0 6px 14px rgba(0, 60, 130, 0.4); }
+  50% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 0 0 5px rgba(80, 230, 255, 0), 0 6px 14px rgba(0, 60, 130, 0.4); } }
+@media (prefers-reduced-motion: reduce) { .skydive-entry, .skydive-entry.on { animation: none; transition: none; } }
 .status-row { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 12px; padding: 0 4px; }
 .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; max-width: 220px; }
 .chip.azure { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
@@ -274,7 +285,7 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .guide-mark.point { border-radius: 50%; }
 .guide-label { position: absolute; transform: translateY(-100%); margin-top: -8px; background: rgba(20, 24, 32, 0.92); color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 @keyframes guide-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 179, 64, 0.12), 0 0 30px rgba(255, 179, 64, 0.7); } }
-.cap-tag { -webkit-app-region: no-drag; flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: rgba(242, 245, 248, 0.85); white-space: nowrap; }
+.cap-tag { -webkit-app-region: no-drag; flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: rgba(242, 245, 248, 0.85); white-space: nowrap; }
 .cap-tag.mode { background: rgba(255, 179, 64, 0.18); color: #ffd28a; }
 .egress { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
 

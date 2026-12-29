@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.12.0 (2026-12-30)
+
+What you see, what GPT-Live sees and where SkyLive acts are one desktop and one display (owner, 2026-12-29).
+
+### Added
+- The shared screen is the capsule's display: SkyLive starts on the display the mouse is on, and dragging the capsule
+  to another display moves the share; the capsule's tag names the display. The password-manager masks and GPT-Live's
+  point-and-click use that display (they used the main one).
+- Before pressing or typing in an app (and after opening one), alc-input brings its window into view when it is on
+  another desktop, minimized or in another Stage Manager group: macOS switches to that desktop and the capsule says
+  so (`moved`, `skydive.view`). A window on another display moves the capsule and the share there.
+
+### Changed
+- The capsule is a panel at the screen-saver level: it shows above full-screen apps too, and clicking it leaves the
+  focus where it was.
+- The capsule's window button is a switch: one click shows the main window, the next hides it.
+- The SkyLive button in the main window: centred, the brand's gradient and weight, raised; it glows while SkyLive is
+  on. The shortcut is in its tooltip.
+
 ## 0.2.11.1 (2026-12-29)
 
 ### Fixed

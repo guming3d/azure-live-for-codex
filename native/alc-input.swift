@@ -6,10 +6,11 @@
 //   {"op":"key","key":"return","mods":["cmd"]}
 //   {"op":"cursor"}                                -> {"ok":true,"x":..,"y":..}
 //   {"op":"axlist","skipPid":123,"pid":456}        -> {"ok":true,"app":..,"pid":..,"window":..,"focusedEditable":..,"focusedSecure":..,
-//                                                      "elements":[{"name","role","secure"?,"x","y","w","h"}],"ms":..}
+//                                                      "frame":[x,y,w,h],"elements":[{"name","role","secure"?,"x","y","w","h"}],"ms":..}
 //                                                     (pid: list that app instead of the one the user works in; tests use it)
 //   {"op":"axact","steps":[{"press":"7"},{"type":"hi","replace":true},{"key":"return","mods":[]},{"scroll":"down"}],
-//    "activate":false}                              -> {"ok":true,"done":4,"changed":true}
+//    "activate":false}                              -> {"ok":true,"done":4,"changed":true,"moved"?:"space"}
+//     moved: the app's window was on another desktop (or minimized) and was brought here before acting.
 //     activate false = background: the app is not brought to the front, the real pointer is never used, keys go to
 //     that app only. A step on an element that changed since the list, or typing into a password field, is refused.
 //   {"op":"apps"}                                  -> {"ok":true,"apps":[{"pid","name","bundle"}]}  (regular GUI apps)
@@ -495,7 +496,9 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
     if isSecure(e) { o["secure"] = true }
     return o
   }
+  let wf = frame(w)
   return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": str(w, "AXTitle"), "via": pid != 0 ? "pid" : targetVia,
+          "frame": [Int(wf.origin.x), Int(wf.origin.y), Int(wf.width), Int(wf.height)],
           "focusedEditable": focusedEditable(root), "focusedSecure": focusedSecure(root), "elements": elements,
           "ms": Int(Date().timeIntervalSince(t0) * 1000)].merging(fitted.map { ["fitted": $0] } ?? [:]) { a, _ in a }
     .merging(documentPath(w).map { ["document": $0] } ?? [:]) { a, _ in a }
@@ -1057,6 +1060,7 @@ func closeNewDialog(_ before: String?) {
 func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = true) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   guard cachePid != 0, let app = runningApp(cachePid) else { return ["ok": false, "error": "no element list"] }
+  lastMove = bringToView(pid != 0 ? pid : app.processIdentifier)
   // The steps were chosen for that app's list; a newer list of another app (same button names) must not get them.
   // The list in hand is of another app (the app's periodic refresh read the front app while the planner works in a
   // background one, 2026-12-26): read that app's own list now. The names in the steps are still checked against it,
@@ -1201,6 +1205,42 @@ func findApp(_ name: String) -> (url: URL?, error: String?) {
   return (nil, "no app called \(name)")
 }
 
+/// Where an app's main window is: on this desktop (on screen), or somewhere the person cannot see it — another
+/// desktop (Space), minimized, another Stage Manager group. `exists` false: it has no window of a useful size.
+func mainWindowPlace(_ pid: pid_t) -> (onScreen: Bool, exists: Bool) {
+  let big: ([String: Any]) -> Bool = { d in
+    guard (d[kCGWindowOwnerPID as String] as? pid_t) == pid, (d[kCGWindowLayer as String] as? Int) == 0,
+          let b = d[kCGWindowBounds as String] as? [String: Any] else { return false }
+    return ((b["Width"] as? Double) ?? 0) >= 200 && ((b["Height"] as? Double) ?? 0) >= 150
+  }
+  let on = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+  if on.contains(where: big) { return (true, true) }
+  let all = (CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+  return (false, all.contains(where: big))
+}
+
+/// What SkyLive does in an app happens where the person sees it, and GPT-Live sees it too (owner, 2026-12-29: "the
+/// three must be one"): an app whose window is on another desktop, minimized or in another group is brought here —
+/// activated with its windows, which makes macOS switch to that desktop — before anything is pressed or typed.
+/// Returns "space" when it moved the person there, nil when the window was already in view (or there is none).
+func bringToView(_ pid: pid_t) -> String? {
+  let place = mainWindowPlace(pid)
+  if place.onScreen || !place.exists { return nil }
+  guard let app = runningApp(pid) else { return nil }
+  let root = AXUIElementCreateApplication(pid)
+  if let w = attr(root, "AXMainWindow") ?? attr(root, "AXFocusedWindow") {
+    let win = w as! AXUIElement
+    AXUIElementSetAttributeValue(win, "AXMinimized" as CFString, kCFBooleanFalse)
+    AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+  }
+  app.activate(options: [.activateAllWindows])
+  for _ in 0..<20 { usleep(100_000); if mainWindowPlace(pid).onScreen { return "space" } }
+  return "space-pending"
+}
+
+/// The last axact or open that had to bring its app into view (sent back with the reply, the capsule says so).
+var lastMove: String? = nil
+
 func openApp(_ name: String, activate: Bool, args: [String] = []) -> [String: Any] {
   let found = findApp(name)
   guard let url = found.url else { return ["ok": false, "error": found.error ?? "not found"] }
@@ -1215,6 +1255,8 @@ func openApp(_ name: String, activate: Bool, args: [String] = []) -> [String: An
     sem.signal()
   }
   _ = sem.wait(timeout: .now() + 10)
+  // Opened in the background, but its window is on another desktop: bring it here (see bringToView).
+  if let p = result["pid"] as? Int, let m = bringToView(pid_t(p)) { result["moved"] = m }
   return result
 }
 
@@ -1337,7 +1379,10 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     d?.postToPid(pid_t(p)); u?.postToPid(pid_t(p))
     reply(["ok": true])
   case "axact":
-    reply(axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0), verify: (cmd["verify"] as? Bool) ?? true))
+    lastMove = nil
+    var r = axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0), verify: (cmd["verify"] as? Bool) ?? true)
+    if let m = lastMove { r["moved"] = m }
+    reply(r)
   case "frontmost":  // read-only, for tests: which app has the focus now
     var p: pid_t = 0
     if let fa = attr(AXUIElementCreateSystemWide(), "AXFocusedApplication") { AXUIElementGetPid(fa as! AXUIElement, &p) }

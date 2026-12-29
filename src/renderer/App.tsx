@@ -1,5 +1,6 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
 // voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive (shown from the setting); Esc twice stops.
+import { pickScreen } from "../shared/displays";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortcutSymbols } from "../shared/shortcut";
 import { type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
@@ -128,8 +129,17 @@ export function App() {
       if (cmd.type === "startVoice") {
         if (!client.sessionId) await startCall();
         if (cmd.shareDesktop && client.sessionId) {
+          // The display the capsule is on (SkyLive), else the first one.
           const screens = await api.listCaptureSources("screen").catch((e) => (setToast((e as Error).message), []));
-          if (screens[0]) await client.shareSource("screen", screens[0].id, screens[0].name);
+          const pick = pickScreen(screens, cmd.displayId);
+          if (pick) await client.shareSource("screen", pick.id, cmd.displayId && pick.displayId === cmd.displayId && cmd.label ? cmd.label : pick.name);
+        }
+      } else if (cmd.type === "shareDisplay") {
+        // Only a shared screen follows the capsule; a shared window or the camera stays as the user chose.
+        if (client.sessionId && client.sharing === "screen") {
+          const screens = await api.listCaptureSources("screen").catch(() => []);
+          const pick = screens.find((x) => x.displayId === cmd.displayId);
+          if (pick) await client.shareSource("screen", pick.id, cmd.label || pick.name);
         }
       } else if (cmd.type === "endVoice") {
         await client.stopShare();
@@ -259,10 +269,9 @@ export function App() {
         </div>
 
         <div className="side-footer">
-          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`SkyLive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `SkyLive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
-            <Icon name="cursor" size={16} />
-            <span>SkyLive</span>
-            <kbd>{shortcutSymbols(s.settings.skydiveShortcut)}</kbd>
+          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`SkyLive：语音实时操作电脑（${shortcutSymbols(s.settings.skydiveShortcut)}）`, `SkyLive: operate your Mac by voice (${shortcutSymbols(s.settings.skydiveShortcut)})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+            {/* The shortcut is in the tooltip only (owner, 2026-12-30: two lines made it too tall). */}
+            <span className="skydive-entry-row"><Icon name="cursor" size={18} /><span className="skydive-entry-name">SkyLive</span></span>
           </button>
           <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>
             <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />
