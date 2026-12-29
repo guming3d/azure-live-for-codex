@@ -389,6 +389,37 @@ OVERVIEW = {
 }
 
 
+def router_fan(g, y, tr, here=None, entry=True):
+    """The router's decision: rules first, then jev-latest picks one of four. Returns the bottom y."""
+    g.card(40, y, 1120, 350, tr("路由器：一句话交给谁（开着 Skydive，不是即时指令时）", "The router: who takes a request (Skydive on, not an instant command)"), "gts", "shield")
+    cy = y + 118
+    if entry:
+        node(g, 60, cy - 45, 190, 90, tr("一句话", "A request"), [tr("说完或打完", "spoken or typed"), tr("已转成文字", "already text")], OR, ORS, icon="chat")
+        arrow(g, f"M250,{cy} H300", OR)
+    diamond(g, 420, cy, 240, 110, [tr("有重活字样吗？", "Heavy-work words?"), tr("项目、测试、脚本、上网", "code, tests, the web")], TS, tr("规则，不用模型", "rules, no model"))
+    diamond(g, 760, cy, 280, 110, [tr("交给谁？", "Who takes it?"), tr("四选一", "one of four")], TS, "jev-latest")
+    arrow(g, f"M540,{cy} H620", TS, tr("否", "no"), 580, cy - 12)
+    arrow(g, f"M420,{cy - 55} V{y + 52} H1110 V{y + 215}", CX, tr("是：直接交 Codex", "yes: straight to Codex"), 960, y + 52)
+    bus = y + 180
+    xs = [60, 340, 620, 900]
+    boxes = [
+        ("answer", tr("只要回答", "Only an answer"), ["gpt-live-1.2 · " + tr("场景 1", "scene 1"), tr("看画面、直接说", "reads the screen, says it")], AZ, AZS),
+        ("realtime", tr("一步", "One step"), ["gpt-realtime-2.1 · " + tr("场景 2", "scene 2"), tr("静默，只输出文字", "silent, text only")], MUTED, GRS),
+        ("planner", tr("几步", "Several steps"), ["gpt-6.1-terra · " + tr("场景 3", "scene 3"), tr("规划循环；没 key 也走这里", "the loop; also with no key")], SK, SKS),
+        ("codex", tr("重活", "Heavy work"), ["Codex · " + tr("场景 5", "scene 5"), tr("代码、命令、跨应用", "code, commands, several apps")], CX, CXS),
+    ]
+    g.p.append(f'<path d="M180,{bus} H1020" stroke="{TS}" stroke-width="2" fill="none"/>')
+    arrow(g, f"M760,{cy + 55} V{bus}", TS)
+    for (key, label, lines, c, soft), x in zip(boxes, xs):
+        mine = " " + tr("（本图）", "(this one)") if key == here else ""
+        node(g, x, y + 222, 240, 96, label + mine, lines, c, soft)
+        arrow(g, f"M{x + 120},{bus} V{y + 222}", c, label, x + 120, bus + 24)
+    ye = y + 336
+    arrow(g, f"M480,{y + 318} V{ye} H720 V{y + 318}", SK, tr("做不成，往上一级", "fails: one level up"), 600, ye, dashed=True)
+    arrow(g, f"M780,{y + 318} V{ye} H990 V{y + 318}", CX, tr("做不完，往上一级", "can't finish: up"), 885, ye, dashed=True)
+    return y + 370
+
+
 def overview(lang):
     T = OVERVIEW[lang]
     tt = (lambda zh, en: zh if lang == "zh" else en)
@@ -441,7 +472,7 @@ def overview(lang):
         (CX, tt("terra / 应用", "terra / the app"), tt("做不完往上交一级：gpt-realtime → terra → Codex（handoff、12 轮或 110 秒）", "one level up: gpt-realtime → terra → Codex (handoff, 12 turns or 110 s)")),
         (CX, tt("Codex 自己的模型", "Codex's own model"), tt("用 Computer Use 操作界面，还是用自己的文件和命令工具", "Computer Use for an app, or its own file and shell tools")),
     ]
-    y0 = 700
+    y0 = router_fan(g, 700, tt) + 10
     g.p.append(f'<g filter="url(#sh)"><rect x="40" y="{y0}" width="1120" height="{52 + 28 * len(rows)}" rx="14" fill="#ffffff"/></g>')
     g.text(60, y0 + 30, tt("决策点：谁决定、决定什么", "Decision points: who decides what"), 15, INK, 800)
     for i, (c, who, what) in enumerate(rows):
@@ -567,11 +598,7 @@ def scene_act():
     arrow(g, f"M510,{y + 70} H550", AZ)
     arrow(g, f"M780,{y + 70} H860", OR, t("是", "yes"), 820, y + 55)
     yr = y + 190
-    diamond(g, 665, yr + 60, 260, 120, [t("交给谁？", "Who takes it?"), t("规则，再问 jev-latest", "rules, then jev")], TS, t("路由器", "the router"))
-    node(g, 40, yr, 440, 120, t("别的去处", "Elsewhere"), [t("只要回答 → 场景 1", "an answer → scene 1"), t("一步 → gpt-realtime（场景 2），做不成回到这里", "one step → gpt-realtime (2); fails: back here"), t("本机的重活 → Codex（场景 5）", "heavy work → Codex (scene 5)")], TS, TSS)
-    arrow(g, f"M535,{yr + 60} H480", TS)
-    node(g, 860, yr, 300, 120, t("没有决策模型时", "Without the decider"), [t("重活字样 → Codex", "heavy-work words → Codex"), t("其余都进规划循环", "the rest: the planner loop")], MUTED, GRS)
-    y2 = yr + 170
+    y2 = router_fan(g, yr, t, here="planner", entry=False) + 10
     g.card(40, y2, 1120, 440, t("规划循环（路由器选“几步”时）", "The planner loop (when the router picks several steps)"), "gsk", "cursor")
     xs = [60, 280, 500, 720, 940]
     cards = [
@@ -594,8 +621,8 @@ def scene_act():
     arrow(g, f"M220,{dy} V{y2 + 360}", CX)
     node(g, 820, y2 + 360, 320, 66, t("撤不回的一步 → 场景 4", "Can't be undone → scene 4"), [t("安全关停下，在胶囊上问你", "the gate stops and asks you")], OR, ORS)
     arrow(g, f"M600,{y2 + 214} V{y2 + 228} H1110 V{y2 + 360}", OR, t("撤不回", "irreversible"), 1110, y2 + 300, dashed=True)
-    arrow(g, f"M665,{y + 140} V{yr}", TS, t("否", "no"), 690, y + 168)
-    arrow(g, f"M665,{yr + 120} V{y2}", SK, t("几步", "several"), 700, yr + 142)
+    arrow(g, f"M665,{y + 140} V{yr - 14} H262 V{yr + 118} H300", TS, t("否", "no"), 690, y + 162)
+    arrow(g, f"M740,{yr + 318} V{y2}", SK)
     node(g, 40, y2 + 460, 1120, 96, t("一句话怎么变成操作（不是先写好整个计划：边看边写，每轮最多 6 行）", "How a sentence becomes an action (no plan up front: it writes as it looks, at most 6 lines a turn)"), [t("① terra 写一行命令：press #3　→　② 应用解析并过安全关：{\"press\":\"New Note\"}　→　③ 操作助手调辅助功能“按下”那个按钮", "① terra writes a line: press #3  →  ② the app parses and gates it: {\"press\":\"New Note\"}  →  ③ the Operator presses that button (AXPress)"), t("快捷动作也一样：script {\"do\":\"calendar.add\", …} → 应用生成审过的 AppleScript → osascript 运行", "Shortcut actions too: script {\"do\":\"calendar.add\", …} → the app builds vetted AppleScript → osascript runs it")], SK, SKS, icon="list")
     y = branches(g, y2 + 576, t("所有分支", "Every branch"), [
         (t("即时指令", "Instant command"), t("不用模型，约 0.3 秒\\n应用切到前台并确认", "no model, ~0.3 s\\nthe app is checked in front"), OR),
@@ -772,9 +799,10 @@ def scene_realtime():
     arrow(g, f"M890,{yd} H840", AZ, t("是", "yes"), 865, yd - 10)
     node(g, 40, yd + 80, 1120, 70, t("否 → 往上交一级：规划循环（场景 3）", "No → one level up: the planner loop (scene 3)"), [t("不在名单里、要好几步、点了没反应：terra 看截图接着做；它也做不完才交给 Codex", "not on the list, several steps, no reaction: terra looks at the screenshot and carries on; only if it can't, Codex")], SK, SKS)
     arrow(g, f"M1020,{yd + 55} V{yd + 80}", SK, t("否", "no"), 1045, yd + 70)
-    node(g, 40, yd - 45, 440, 90, t("别的去处", "Elsewhere"), [t("只要回答 → 场景 1；好几步 → 场景 3", "an answer → 1; several steps → 3"), t("本机的重活 → 场景 5", "heavy work → scene 5")], TS, TSS)
+    node(g, 40, yd - 45, 440, 90, t("别的去处", "Elsewhere"), [t("只要回答、几步、重活：", "an answer, several steps,"), t("四个方向见下面的路由器", "heavy work: the router below")], TS, TSS)
     arrow(g, f"M395,{y + 140} V{yd - 45}", TS)
-    y = branches(g, yd + 180, t("所有分支", "Every branch"), [
+    y = router_fan(g, yd + 170, t, here="realtime")
+    y = branches(g, y, t("所有分支", "Every branch"), [
         (t("名单里有这个按钮", "The button is listed"), t("按下它，约 1–2 秒\\n不看截图", "pressed, ~1–2 s\\nno screenshot"), SK),
         (t("名单里没有", "Not on the list"), t("这一步不做\\n交给规划循环", "not done\\nthe planner loop takes it"), SK),
         (t("菜单打开对话框", "A menu opens a dialog"), t("读新窗口再问一次\\n最多两层", "reads it, asks again\\nat most two deep"), MUTED),

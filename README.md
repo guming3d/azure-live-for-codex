@@ -88,94 +88,82 @@ Act modes (Settings → Skydive): **Background** (default; doesn't switch the fr
 
 ## Architecture
 
-It answers right away when it can; one step in an app is done silently; longer work in an app is done there and checked before it says "done"; heavy work goes to Codex on your Mac; anything that can't be undone asks you first.
+![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, Codex, and the router's four directions](docs/images/architecture.en.svg)
 
-![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
-
-| Model | Where | What it does |
+| Model | Where | Role |
 |---|---|---|
-| `gpt-live-1.2` | Azure | Voice and screen in real time; answers what it can, delegates the rest. **Client delegation**: no background model is configured in the session; GPT-Live only signals "hand this off", and the app decides who does it (Skydive or Codex) |
-| `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, about 0.3 s each: **who takes a request** (the router) and **is it done** (the done check) |
-| `gpt-realtime-2.1` | Azure | One step done silently: picks one action from the app's accessibility list; text only, no voice, no screenshot |
-| `gpt-6.1-terra` | Azure | Skydive's planner: writes a few lines per look at the screen; names what is missing when the check is unsure |
-| Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
-| — | your Mac | Instant commands ("open X", "next slide") use no model |
+| `gpt-live-1.2` | Azure | Voice and screen in real time; transcribes, answers, speaks the result. **Client delegation**: no background model in the session, the app decides who does the work |
+| `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, ~0.3 s each: **who takes a request** (the router) and **is it done** (the done check) |
+| `gpt-realtime-2.1` | Azure | One step, silently: picks one action from the app's accessibility list; text only |
+| `gpt-6.1-terra` | Azure | The planner: a few lines per look at the screen |
+| Codex's own models | Azure, through Codex | Heavy work, with Computer Use as the last resort |
 
-**Who takes a request.** With Skydive off, gpt-live decides (answer it itself, or delegate to Codex). With Skydive on, the app takes every sentence itself and gpt-live only transcribes and speaks; the router picks who does it — rules first, then the decision model:
+### Who takes a request
 
-| When | Who decides | Scene |
-|---|---|---|
-| Skydive off, speaking | gpt-live-1.2: answer it itself, or delegate | 1, or 5 |
-| Skydive off, typing | the app: always Codex | 5 |
-| Skydive on, a fixed phrase ("open X", "next slide") | the app, no model | 3 (instant) |
-| Skydive on, "in the background" / "in bulk" | the app, by the words | 5 |
-| Skydive on, code, tests, scripts, the web | the router's rules | 5 |
-| Skydive on, anything else | the router's decision model `jev-latest` picks one of four: answer → gpt-live; one step → gpt-realtime; several steps → the terra planner loop; heavy work → Codex | 1, 2, 3 or 5 |
-| A step that can't be undone (send, delete, pay, log in) | the app's checks on the request and on every line | 4 |
-| What a level can't finish goes one level up | gpt-realtime → terra (not on the list, several steps, no reaction) → Codex (handoff, 12 turns / 110 s, an error) | 3, 5 |
-| Inside Codex: Computer Use or its own tools | Codex's own model | 5 |
+With Skydive off, gpt-live decides: it answers, or delegates to Codex (typing always goes to Codex). With Skydive on, the app takes every sentence and decides in three steps:
 
-Without the decision model's key, heavy-work words still go to Codex and everything else takes the planner loop. The router was measured on its own (model only, no desktop): 95.0 % of 141 labelled sentences right, 93.3 % of 30 held out, median 0.28 s.
+1. **A fixed phrase** ("open X", "next slide")? Done at once, no model, ~0.3 s.
+2. **Heavy-work words** (code, tests, scripts, git, the web)? Straight to Codex, by rule.
+3. Otherwise **jev-latest picks one of four**:
 
-Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
+| It picks | Who does it | How | If it can't |
+|---|---|---|---|
+| Only an answer | gpt-live-1.2 | Reads the screen and says it | — |
+| One step | gpt-realtime-2.1 | Picks one element from the accessibility list → the Operator presses it → the app checks the window changed; ~1–2 s | → several steps |
+| Several steps | gpt-6.1-terra | The planner loop: screenshot + numbered elements → up to 6 lines a turn → the gate → the Operator → jev-latest checks it is done | → Codex (handoff, 12 turns / 110 s) |
+| Heavy work | Codex | `codex app-server` with its own models; a screenshot and the open file go along | — |
+
+In every direction, a step that can't be undone (send, delete, pay, log in) stops and asks you first. Without the decision model's key, step 3 always picks several steps. Measured on its own (model only): the router picks right for 95.0 % of 141 labelled sentences, 93.3 % of 30 held out, median 0.28 s.
+
+Each direction in full — the model chain, the flow, every branch and what each step depends on:
 
 <details>
-<summary><b>1. Ask</b> — speak, share a screen or show the camera: gpt-live-1.2 answers; typing takes another route</summary>
+<summary><b>1. Ask</b> — gpt-live-1.2 answers from your voice, the shared screen or the camera</summary>
 
 ![1. Ask](docs/images/scene-ask.en.svg)
 
 </details>
 
 <details>
-<summary><b>2. Done in one step</b> — the router sees one action → gpt-realtime-2.1 picks it from the element list, silently → the Operator presses it → if it fails, the planner loop takes over</summary>
+<summary><b>2. Done in one step</b> — gpt-realtime-2.1 picks one element, the Operator presses it; fails → the planner loop</summary>
 
 ![2. Done in one step](docs/images/scene-realtime.en.svg)
 
 </details>
 
 <details>
-<summary><b>3. Act in an app (Skydive)</b> — gpt-live transcribes → instant command (no model) or the router → gpt-6.1-terra line by line → jev-latest checks → gpt-live tells you</summary>
+<summary><b>3. Act in an app</b> — gpt-6.1-terra line by line, jev-latest checks it is done; can't finish → Codex</summary>
 
-![3. Act in an app (Skydive)](docs/images/scene-act.en.svg)
+![3. Act in an app](docs/images/scene-act.en.svg)
 
 </details>
 
 <details>
-<summary><b>4. What can't be undone</b> — send, delete, pay, log in: up to the last step, then it asks on the capsule; confirm, cancel, 30 s, countdown</summary>
+<summary><b>4. What can't be undone</b> — up to the last step, then it asks on the capsule: confirm, cancel, 30 s</summary>
 
 ![4. What can't be undone](docs/images/scene-risky.en.svg)
 
 </details>
 
 <details>
-<summary><b>5. Heavy work on your Mac (Codex)</b> — gpt-live delegates or the router picks it → the task with a screenshot → codex app-server with its own models → the result spoken back</summary>
+<summary><b>5. Heavy work (Codex)</b> — the task with a screenshot → codex app-server → the result spoken back</summary>
 
-![5. Heavy work on your Mac (Codex)](docs/images/scene-codex.en.svg)
+![5. Heavy work (Codex)](docs/images/scene-codex.en.svg)
 
 </details>
 
 ### The Operator (`alc-input`)
 
-The **Operator** in the diagrams is `alc-input` (alc = **A**zure **L**ive for **C**odex, the prefix of the project's own names), a Swift program bundled in the app (`native/alc-input.swift`, ~1,350 lines). The app starts it as a child process and sends it one JSON command per line ("list this app's elements", "press #3"); it answers one JSON line each. It is not AppleScript: it calls macOS's own interfaces directly.
+The **Operator** in the diagrams is `alc-input` (alc = **A**zure **L**ive for **C**odex), a Swift program bundled in the app (`native/alc-input.swift`). The app sends it one JSON command per line ("list this app's elements", "press #3") and it calls macOS directly:
 
-| What it does | macOS interface | Note |
-|---|---|---|
-| Reads an app's buttons and fields | Accessibility API (`AXUIElement`) | The same interface VoiceOver uses; the planner's `#3 button "New Note"` comes from here |
-| Presses buttons, fills fields | Accessibility API (`AXUIElementPerformAction` / `SetAttributeValue`) | By element, never by screen coordinates |
-| Types and presses shortcuts | Quartz events (`CGEvent`, `postToPid`) | Sent to the target app only: in the background, without moving your pointer or the front app |
-| Captures the target window | ScreenCaptureKit | That one window; ~0.15 s (2.8 s with `screencapture`) |
-| Notices Esc twice and you taking over | a listen-only event tap (`CGEventTap`) | Reports only "Esc pressed" / "input", never which keys; its own events are marked |
-| Types English under a Chinese input method | Carbon input sources (`TISSelectInputSource`) | Switches to the ASCII layout while typing, then back |
-| Electron apps (VS Code, Teams) | `AXManualAccessibility` | Without it, their element list is empty |
+| What it does | macOS interface |
+|---|---|
+| Reads and presses buttons, fills fields — by element, never by coordinates | Accessibility API (`AXUIElement`), `AXManualAccessibility` for Electron apps |
+| Types and presses shortcuts in the background, without moving your pointer | Quartz events (`CGEvent`, `postToPid`) |
+| Captures the target window (~0.15 s) | ScreenCaptureKit |
+| Notices Esc twice and you taking over | a listen-only event tap (`CGEventTap`) |
 
-The shortcut actions (Calendar, Mail, Notes, Finder, Excel, text files) are AppleScript run by the main process with `osascript`, not by `alc-input`. Why a separate program:
-
-- **Electron can't call these interfaces**: the main process is Node.js; a separate program is simpler than a native Node module, and a crash in it does not take the app down.
-- **AppleScript's UI scripting (System Events) is not enough**: every attribute read is an Apple event, so reading one window takes seconds; `keystroke` goes only to the front app, so it can't work in the background; it can't capture a window or listen for Esc.
-- **Codex's Computer Use is slow**: each step goes through a model and approvals, 5–14 s; an `alc-input` step takes milliseconds — why a Skydive task takes a median 16.5 s and a Codex task often 1–3 minutes.
-- **The last check belongs where it acts**: before each step it checks the element is still the one listed (the screen changed: refused) and that it is not a password field (refused).
-
-It needs the Accessibility and Screen Recording permissions.
+Why not AppleScript or Codex's Computer Use: UI scripting takes seconds to read a window and only types into the front app; Computer Use goes through a model for each step (5–14 s). An `alc-input` step takes milliseconds, and it re-checks the element (and refuses password fields) right before acting. Shortcut actions (Calendar, Mail, Notes, Finder, Excel, text files) are AppleScript run with `osascript`.
 
 More on routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
 
@@ -228,7 +216,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
 - Pressing Esc twice stops Skydive in any app (including in Calculator, where Esc twice clears the display).
-- The done check's decision model sees text only (the lines that ran and the text on screen), not the screenshot; the planner model looks at the screenshot when it is unsure.
+- The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the planner model looks at the screenshot.
 - Azure's response time varies: the planner model's first token takes 1–4.5 s, so a turn is 2–6 s.
 - Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than the planner model.
 
