@@ -82,7 +82,7 @@ export class SkydiveController {
   /** The warm-up or an action turn finished. */
   turnCompleted(ok: boolean, summary?: string): void {
     if (!this.st.active) return;
-    if (this.st.phase === "starting") this.set({ phase: ok ? "ready" : "error", message: ok ? tr("Skydive 已就绪，直接说你要做什么", "Skydive is ready; just say what you want done") : summary ?? tr("电脑操作工具没有就绪", "The computer-use tools are not ready") });
+    if (this.st.phase === "starting") this.set({ phase: ok ? "ready" : "error", message: ok ? tr("SkyLive 已就绪，直接说你要做什么", "SkyLive is ready; just say what you want done") : summary ?? tr("电脑操作工具没有就绪", "The computer-use tools are not ready") });
     else this.set({ phase: "ready", message: summary ?? this.st.message });
   }
 

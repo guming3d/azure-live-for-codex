@@ -259,9 +259,9 @@ export function App() {
         </div>
 
         <div className="side-footer">
-          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `Skydive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`SkyLive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `SkyLive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
             <Icon name="cursor" size={16} />
-            <span>Skydive</span>
+            <span>SkyLive</span>
             <kbd>{shortcutSymbols(s.settings.skydiveShortcut)}</kbd>
           </button>
           <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>

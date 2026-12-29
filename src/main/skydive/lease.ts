@@ -90,7 +90,7 @@ export class DesktopLease {
     if (!this.runner) return null;
     if (this.held) return this.held;
     const st = await this.reclaimStale();
-    if (st.busy && st.lease !== this.held) throw new Error(tr(`桌面正被其他任务占用（${st.owner ?? "未知"}），等它结束后再开始 Skydive。`, `The desktop is in use by another task (${st.owner ?? "unknown"}); start Skydive after it ends.`));
+    if (st.busy && st.lease !== this.held) throw new Error(tr(`桌面正被其他任务占用（${st.owner ?? "未知"}），等它结束后再开始 SkyLive。`, `The desktop is in use by another task (${st.owner ?? "unknown"}); start SkyLive after it ends.`));
     const out = await this.runner.run(["native-begin", "--owner", this.owner]);
     const p = parseLeaseOutput(out);
     this.held = p.lease ?? (await this.status()).lease;

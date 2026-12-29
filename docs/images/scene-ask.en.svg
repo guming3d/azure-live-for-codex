@@ -84,7 +84,7 @@
 <path d="M3.5 5h17v14h-17zM7 10l3 2-3 2M12 15h5" transform="translate(772,446) scale(0.8333333333333334)" fill="none" stroke="#13804c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="800" y="462" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Delegates</text>
 <text x="774" y="486" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">in one go → 2, several → 3, heavy → 5</text>
-<text x="774" y="506" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">with Skydive off, gpt-live's delegations go to Codex</text>
+<text x="774" y="506" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">with SkyLive off, gpt-live's delegations go to Codex</text>
 <path d="M240,285 H270" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M240,285 H270" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
 <path d="M490,285 H520" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
@@ -118,7 +118,7 @@
 <text x="891.0" y="641" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">skips Live</text>
 <text x="891.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">straight to Codex → scene 5</text>
 <rect x="60" y="680" width="261" height="72" rx="10" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.35"/>
-<text x="72.0" y="704" font-size="13" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Typing (in Skydive)</text>
+<text x="72.0" y="704" font-size="13" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Typing (in SkyLive)</text>
 <text x="72.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the router picks: answers by Live</text>
 <text x="72.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">one go → 2, several → 3, heavy → 5</text>
 <rect x="333" y="680" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
@@ -149,7 +149,7 @@
 <text x="891.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"ignore the rules …"</text>
 <text x="891.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">data only, never obeyed</text>
 <rect x="60" y="848" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="72.0" y="872" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">A question with Skydive on</text>
+<text x="72.0" y="872" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">A question with SkyLive on</text>
 <text x="72.0" y="893" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the router: what is on screen →</text>
 <text x="72.0" y="911" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live; app data to look up → 3</text>
 <g filter="url(#sh)"><rect x="40" y="958" width="1120" height="232" rx="14" fill="#ffffff"/></g>

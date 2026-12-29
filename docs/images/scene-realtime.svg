@@ -155,7 +155,7 @@
 <text x="330" y="900" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">需要什么</text>
 <text x="760" y="900" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">没有的话</text>
 <rect x="56" y="910" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="928" font-size="12.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Skydive 开着</text>
+<text x="66" y="928" font-size="12.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">SkyLive 开着</text>
 <text x="330" y="928" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">快捷键或托盘打开；辅助功能权限</text>
 <text x="760" y="928" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">请求按普通对话走（场景 1 / 5）</text>
 <rect x="56" y="940" width="1088" height="26" rx="6" fill="#f6f8fb"/>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.10.1 (2026-12-29)
+
+### Changed
+- Skydive is now called **SkyLive** wherever you see it: the main window, the capsule, the tray menu, Settings, both
+  READMEs, the diagrams and docs/ARCHITECTURE.md. Code names (`skydive*` settings, log events, `src/main/skydive/`) and
+  the prompts sent to the models are unchanged, so settings and earlier logs still match.
+
 ## 0.2.10.0 (2026-12-29)
 
 A router in front of Skydive picks who takes each request: gpt-live answers, gpt-realtime does one step silently,

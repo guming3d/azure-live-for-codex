@@ -22,9 +22,9 @@ const pagesNav = (): { group: string; items: { id: PageId; label: string; icon: 
     ],
   },
   {
-    group: "Skydive",
+    group: "SkyLive",
     items: [
-      { id: "skydive", label: "Skydive", icon: "cursor", subtitle: tr("用语音直接操作电脑：快捷键、操作方式和模型", "Operate your Mac by voice: shortcut, act mode and models") },
+      { id: "skydive", label: "SkyLive", icon: "cursor", subtitle: tr("用语音直接操作电脑：快捷键、操作方式和模型", "Operate your Mac by voice: shortcut, act mode and models") },
       { id: "safety", label: tr("安全与备注", "Safety & notes"), icon: "hand", subtitle: tr("撤不回的操作、急停和每个应用的备注", "Actions that can't be undone, emergency stop and per-app notes") },
     ],
   },
@@ -215,7 +215,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     skydive: (
       <>
         <Section title={tr("开始和停止", "Start and stop")}>
-          <Row title={tr("快捷键", "Shortcut")} desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? tr("：", ": ") + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}${tr("。开始或停止 Skydive；胶囊上的停止键也可以", ". Starts or stops Skydive; the stop button on the capsule works too")}`}>
+          <Row title={tr("快捷键", "Shortcut")} desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? tr("：", ": ") + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}${tr("。开始或停止 SkyLive；胶囊上的停止键也可以", ". Starts or stops SkyLive; the stop button on the capsule works too")}`}>
             <select className="sselect" value={st.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
               {SHORTCUTS.map((x) => <option key={x.id} value={x.id}>{shortcutSymbols(x.id)}</option>)}
             </select>
@@ -329,7 +329,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
         <Section title={tr("由应用把关", "Guarded by the app")}>
           <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={tr("发送、删除、付款、提交、登录，以及不是你要求的退出应用，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行。关窗口不再问（应用自己会提醒保存）", "Send, delete, pay, submit, log in, and quitting an app you did not ask to quit wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically. Closing a window no longer asks (the app itself offers to save)")} />
           <Row title={tr("密码", "Passwords")} desc={tr("从不替你输入密码；密码框不读取内容，也不往里输入", "Never types a password for you; password fields are never read or typed into")} />
-          <Row title={tr("急停", "Emergency stop")} desc={tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; Skydive stays on")} />
+          <Row title={tr("急停", "Emergency stop")} desc={tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；SkyLive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; SkyLive stays on")} />
         </Section>
         <Section title={tr("应用备注", "App notes")}>
           <Row wide title={tr("每个应用的备注", "Notes per app")} desc={tr("每行一条，写成“应用名：备注”；只在操作这个应用时发给模型，不能取消确认。每个应用最多 5 条。", "One per line, as \"App: note\"; sent to the model only while operating that app, and can't turn off confirmations. Up to 5 per app.")}>
@@ -343,7 +343,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
           <Row title="GPT-Live" desc={tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time")} />
           <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />
-          <Row title={tr("规划模型（Skydive）", "Planner model (Skydive)")} desc={tr("你的请求文字、正在操作的应用窗口的截图、它的界面元素和屏幕文字（不含密码框内容）、该应用的备注；开了完成检查时，这些和执行过的步骤会再发一次", "The text of your request, a screenshot of the window being operated, its elements and on-screen text (never password field contents), that app's notes; with the done check on, these and the steps that ran are sent once more")} />
+          <Row title={tr("规划模型（SkyLive）", "Planner model (SkyLive)")} desc={tr("你的请求文字、正在操作的应用窗口的截图、它的界面元素和屏幕文字（不含密码框内容）、该应用的备注；开了完成检查时，这些和执行过的步骤会再发一次", "The text of your request, a screenshot of the window being operated, its elements and on-screen text (never password field contents), that app's notes; with the done check on, these and the steps that ran are sent once more")} />
           <Row title="Codex" desc={tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
         <Section title={tr("发给 TypeSafe 的内容", "Sent to TypeSafe")}>

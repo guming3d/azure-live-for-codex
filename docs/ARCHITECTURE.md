@@ -18,9 +18,9 @@
 
 ![2. 一次做完](images/scene-realtime.svg)
 
-### 3. 在应用里做事（Skydive）
+### 3. 在应用里做事（SkyLive）
 
-![3. 在应用里做事（Skydive）](images/scene-act.svg)
+![3. 在应用里做事（SkyLive）](images/scene-act.svg)
 
 ### 4. 撤不回的事
 
@@ -44,15 +44,15 @@
 | 取消 | `turn/interrupt`，并说明“已执行的操作不会回滚” | 同上 |
 | 共享时委派 | 附上共享画面的高清截图（实时视频会被压缩，小字和数字以截图为准）；密码管理器的区域涂黑 | `captureKeyframe`（`src/main/main.ts`） |
 | 审批 | 命令 / 改文件 / 权限 / MCP 表单确认进审批框；“本次会话都允许”对 MCP 用 `_meta.persist=session`。Codex 的电脑操作（设置里允许时）：读屏幕永远不问，标成高风险的只在请求本身是发送 / 删除 / 付款 / 登录时才问（`computerUseAutoAccept`），每次都记进日志 `codex.elicitation`。文件权限设成“完全访问”时，Codex 用 danger-full-access 沙盒，跑命令、改文件不再审批 | `onServerRequest`（`src/main/main.ts`）、`src/main/skydive/gate.ts` |
-| Skydive：整句是即时指令 | 不经过模型，直接执行 | `src/main/skydive/instant.ts` |
-| Skydive：不是即时指令 | 路由器：先看规则（`HEAVY`：项目、测试、脚本、git、上网……直接交 Codex），再问决策模型 `jev-latest`（choice 题，四选一：answer / realtime / planner / codex，超时 3 秒）；没有 key 或出错就走规划循环。设置 `skydiveRouter: "planner"` 时不路由，全部走规划循环。日志 `skydive.router`、`skydive.router.escalate` | `src/main/skydive/router.ts`、`actSilently`（`src/main/main.ts`） |
-| Skydive：路由器选“几步” | 规划循环：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
-| Skydive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；中间或没回答时由 `gpt-6.1-terra` 判断；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |
-| Skydive：路由器选“一次做完” | `gpt-realtime-2.1` 一次回复给出全部步骤（按下、输入、菜单、按键），只能从允许的工具里选；返回的每个元素名都必须在名单里，按下前再核对一次；不在名单里、不是点击、执行失败或界面没变化，就往上交给规划循环 | `src/main/skydive/route.ts`、`realtimeAct.ts` |
-| Skydive：撤不回的操作 | 按下的元素名和请求里有发送、删除、付款、提交、退出、关闭等字样：胶囊显示“执行 / 取消”，超时取消 | `src/main/skydive/gate.ts` |
-| Skydive：名单里没有、但画面上看得见（前台模式） | Live 说“点击 x, y”→ 换算回屏幕坐标 → 先确认那个位置属于目标应用，再点 | `src/main/skydive/directClick.ts`、`native/alc-input.swift` |
-| Skydive：规划循环做不完 / 跨应用 / 要读文件 | 交给预热好的临时执行线程（不进“最近”列表），附截图和打开的文件 | `src/main/skydive/controller.ts` |
-| Skydive：急停、你接管 | 连按两次 Esc 全部停下；前台模式下你一动鼠标或键盘，正在执行的步骤就停 | `src/main/skydive/stopWatch.ts` |
+| SkyLive：整句是即时指令 | 不经过模型，直接执行 | `src/main/skydive/instant.ts` |
+| SkyLive：不是即时指令 | 路由器：先看规则（`HEAVY`：项目、测试、脚本、git、上网……直接交 Codex），再问决策模型 `jev-latest`（choice 题，四选一：answer / realtime / planner / codex，超时 3 秒）；没有 key 或出错就走规划循环。设置 `skydiveRouter: "planner"` 时不路由，全部走规划循环。日志 `skydive.router`、`skydive.router.escalate` | `src/main/skydive/router.ts`、`actSilently`（`src/main/main.ts`） |
+| SkyLive：路由器选“几步” | 规划循环：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
+| SkyLive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；中间或没回答时由 `gpt-6.1-terra` 判断；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |
+| SkyLive：路由器选“一次做完” | `gpt-realtime-2.1` 一次回复给出全部步骤（按下、输入、菜单、按键），只能从允许的工具里选；返回的每个元素名都必须在名单里，按下前再核对一次；不在名单里、不是点击、执行失败或界面没变化，就往上交给规划循环 | `src/main/skydive/route.ts`、`realtimeAct.ts` |
+| SkyLive：撤不回的操作 | 按下的元素名和请求里有发送、删除、付款、提交、退出、关闭等字样：胶囊显示“执行 / 取消”，超时取消 | `src/main/skydive/gate.ts` |
+| SkyLive：名单里没有、但画面上看得见（前台模式） | Live 说“点击 x, y”→ 换算回屏幕坐标 → 先确认那个位置属于目标应用，再点 | `src/main/skydive/directClick.ts`、`native/alc-input.swift` |
+| SkyLive：规划循环做不完 / 跨应用 / 要读文件 | 交给预热好的临时执行线程（不进“最近”列表），附截图和打开的文件 | `src/main/skydive/controller.ts` |
+| SkyLive：急停、你接管 | 连按两次 Esc 全部停下；前台模式下你一动鼠标或键盘，正在执行的步骤就停 | `src/main/skydive/stopWatch.ts` |
 | 桌面被其他代理占用 | 胶囊显示占用者，不开语音、不共享 | `src/main/skydive/lease.ts` |
 | 视频协商失败 | 提示原因，可改用纯语音备用部署（`gpt-live-1`） | `src/renderer/App.tsx` |
 | 共享画面是黑的 | 连续 3 秒黑屏 → 界面提示，并告诉 Live “看不到，不要猜” | `src/renderer/live/VideoMixer.ts` |
@@ -62,7 +62,7 @@
 
 ### gpt-realtime 一次做完时（路由器选中，或关掉规划循环），谁来决定走哪条路
 
-**代码先划范围，模型只在范围里选，代码再核对。** `route()` 只看确定的信号——是否在 Skydive 里、输入是语音还是打字、
+**代码先划范围，模型只在范围里选，代码再核对。** `route()` 只看确定的信号——是否在 SkyLive 里、输入是语音还是打字、
 共享的是屏幕 / 摄像头 / 没有、当前应用有没有辅助功能名单、焦点能不能输入、操作方式、用户设置、应用能不能自己点——算出这一次允许哪几条路；
 只有“这句话想做什么”交给 `gpt-realtime-2.1`，它只能从允许的工具里选（`act` 静默操作、`point_visually` 交给 Live 看画面指点、
 `handoff` 交给 Codex、`not_an_action` 让 Live 回答）。
@@ -100,7 +100,7 @@ sequenceDiagram
 ```
 
 
-> 2026-12-27 起（0.2.5.0），Skydive 不是即时指令的请求默认交给**规划循环**（`src/main/planner`）；0.2.10.0 起前面加了路由器（`src/main/skydive/router.ts`）：一步就完的交给 `gpt-realtime-2.1`，几步的交给规划循环，重活直接交 Codex，只要回答的由 gpt-live 答；上面单步静默操作的路由也用于关闭规划循环（`skydivePlanner: false`）时。0.2.8.0 起规划循环写 done 之前先过完成检查（`src/main/planner/checker.ts`，决策模型 + 规划模型），实测见 [`docs/TEST-RESULTS.md`](TEST-RESULTS.md) 的 “Failure review and fixes — 0.2.8.0”。
+> 2026-12-27 起（0.2.5.0），SkyLive 不是即时指令的请求默认交给**规划循环**（`src/main/planner`）；0.2.10.0 起前面加了路由器（`src/main/skydive/router.ts`）：一步就完的交给 `gpt-realtime-2.1`，几步的交给规划循环，重活直接交 Codex，只要回答的由 gpt-live 答；上面单步静默操作的路由也用于关闭规划循环（`skydivePlanner: false`）时。0.2.8.0 起规划循环写 done 之前先过完成检查（`src/main/planner/checker.ts`，决策模型 + 规划模型），实测见 [`docs/TEST-RESULTS.md`](TEST-RESULTS.md) 的 “Failure review and fixes — 0.2.8.0”。
 
 ## 测试脚本
 
@@ -113,7 +113,7 @@ sequenceDiagram
 | `scripts/e2e-live.mjs` | 语音 → Codex 任务 → 插话 → 截图 → 结论说回 → 停止共享不再发帧 → 正常结束 | 真实 Azure + Codex（需要先把项目设成测试目录） |
 | `scripts/e2e-share.mjs` | 单窗口（系统选择器）、整个桌面、中途切换；用像素颜色核对实际发出的画面 | 真实 Azure |
 | `scripts/e2e-extra.mjs` | 设置持久化、Codex 崩溃恢复、取消、只读、纯语音、配置错误、静音、恢复线程、桌面被占用 | 真实 Azure + Codex |
-| `scripts/e2e-computer-use.mjs` · `e2e-skydive.mjs` · `e2e-skydive-cleanup.mjs` | Codex 自带的电脑操作、经 Codex 的 Skydive、用完就关 | 真实 Azure + Codex + 计算器 |
+| `scripts/e2e-computer-use.mjs` · `e2e-skydive.mjs` · `e2e-skydive-cleanup.mjs` | Codex 自带的电脑操作、经 Codex 的 SkyLive、用完就关 | 真实 Azure + Codex + 计算器 |
 | `scripts/check-voices.mjs` | 逐个试听 30 个音色，必须真的出声才算通过 | 真实 Azure |
 | `scripts/timing-report.mjs` | 从日志按路径列出“说完话 → 路由 → 执行 → 核对 → 合计”的中位数和 p95 | 本机日志 |
 

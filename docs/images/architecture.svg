@@ -51,7 +51,7 @@
 <g filter="url(#sh)"><rect x="312" y="290" width="426" height="120" rx="14" fill="#ffffff"/></g>
 <rect x="312" y="290" width="426" height="6" rx="3" fill="#6d3fd6"/>
 <path d="M5 3.5l13 7.2-5.6 1.6 3.4 6.2-2.6 1.4-3.4-6.2L5.5 17.5z" transform="translate(324,306) scale(0.8333333333333334)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="352" y="322" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Skydive</text>
+<text x="352" y="322" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">SkyLive</text>
 <text x="326" y="346" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器（规则 + 决策模型）选谁来接</text>
 <text x="326" y="366" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">即时指令、规划循环、完成检查</text>
 <g filter="url(#sh)"><rect x="312" y="444" width="426" height="110" rx="14" fill="#ffffff"/></g>

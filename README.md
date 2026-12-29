@@ -8,19 +8,19 @@
 
 **Say one sentence to your Mac, and it gets the job done in your apps.**
 
-A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listens, watches and talks in real time; Skydive works directly in Excel, Calendar, Mail, Finder and your code editor; heavy work such as reading code or running commands goes to **Codex on your Mac**. Anything that can't be undone asks you first, step by step, and passwords are never typed for you.
+A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listens, watches and talks in real time; **SkyLive** (Skydive-style desktop acting, built on your own Azure models) works directly in Excel, Calendar, Mail, Finder and your code editor; heavy work such as reading code or running commands goes to **Codex on your Mac**. Anything that can't be undone asks you first, step by step, and passwords are never typed for you.
 
-![Skydive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skydive-excel.png)
+![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skydive-excel.png)
 
 ## Four ways to use it
 
-**Turn on Skydive first**: click **Skydive** at the bottom left, or press your shortcut. It connects GPT-Live, shares the whole desktop, and shows a capsule at the top of the screen with what it is doing; press again to turn it off. Then give it a task in any of the ways below.
+**Turn on SkyLive first**: click **SkyLive** at the bottom left, or press your shortcut. It connects GPT-Live, shares the whole desktop, and shows a capsule at the top of the screen with what it is doing; press again to turn it off. Then give it a task in any of the ways below.
 
 | | How | Good for |
 |---|---|---|
 | 🎙️ **Speak** | Just talk | Hands on the keyboard, talking while you work; interrupt any time |
 | ⌨️ **Type** | Type in the input box at the bottom, press Return | Quiet places, longer instructions, step-by-step lists |
-| 🖥️ **Share a window / the desktop** | The desktop is shared while Skydive is on; to show just one window: **+** left of the input box → Share window | Let it answer, check and act while looking at your screen |
+| 🖥️ **Share a window / the desktop** | The desktop is shared while SkyLive is on; to show just one window: **+** left of the input box → Share window | Let it answer, check and act while looking at your screen |
 | 📷 **Turn on the camera** | During a call, **+** → Camera | Show it something you are holding |
 
 The demos below were recorded with the app in Chinese; the English lines are translations of what was said or typed.
@@ -29,7 +29,7 @@ The demos below were recorded with the app in Chinese; the English lines are tra
 
 ![Speaking: writing a meeting notice in TextEdit](docs/images/demo-voice.gif)
 
-1. Open the document to write in (here an empty TextEdit document) and turn on Skydive.
+1. Open the document to write in (here an empty TextEdit document) and turn on SkyLive.
 2. Say: "In this document write: weekly meeting tomorrow at 10 a.m. in the third-floor meeting room, please bring this week's progress."
 3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (15 s, planner model ≈ $0.014).
 
@@ -41,7 +41,7 @@ More things to say: "Put Customer in A1 and Amount in B1", "Sum B4" (the Excel s
 
 ![Typing: sorting photos into a new folder in Finder](docs/images/demo-typing.gif)
 
-1. Open the folder to tidy (here a demo folder on the Desktop) and turn on Skydive.
+1. Open the folder to tidy (here a demo folder on the Desktop) and turn on SkyLive.
 2. Type in the input box at the bottom: "Put the photos in this folder into a new folder called Photos", press Return.
 3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (8.6 s, ≈ $0.013).
 
@@ -51,7 +51,7 @@ More things to type: "Reply to Alice's lunch email and say Friday works" (saved 
 
 ![Sharing the desktop: asking for the total of this invoice and its most expensive item](docs/images/demo-share.gif)
 
-1. Put what you want to ask about on screen (here an invoice in a browser) and turn on Skydive (the desktop is shared). To show just one window: **+** left of the input box → Share window; to show something you hold: **+** → Camera.
+1. Put what you want to ask about on screen (here an invoice in a browser) and turn on SkyLive (the desktop is shared). To show just one window: **+** left of the input box → Share window; to show something you hold: **+** → Camera.
 2. Ask: "What is the total of this invoice? Which item is the most expensive?"
 3. It answers while looking: "The total is 3,845 yuan; the most expensive item is the monitor." (4.7 s, ≈ $0.0065)
 
@@ -67,7 +67,7 @@ It only acts after you click "Run" or say / type "confirm"; say "cancel" or give
 
 > Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names and the project list; the recording script is `scripts/readme-demos.mjs`.
 
-## Where Skydive can work
+## Where SkyLive can work
 
 | App | Examples |
 |---|---|
@@ -84,7 +84,7 @@ It only acts after you click "Run" or say / type "confirm"; say "cancel" or give
 
 The app speaks Chinese or English (Settings → General → App language; "System" follows macOS). Voice commands such as "stop", "confirm" and "cancel" are understood in both.
 
-Act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse) or **Foreground**.
+Act modes (Settings → SkyLive): **Background** (default; doesn't switch the front app or move your mouse) or **Foreground**.
 
 ## Architecture
 
@@ -102,16 +102,16 @@ Act modes (Settings → Skydive): **Background** (default; doesn't switch the fr
 
 ### Who takes a request, and how
 
-![Decision map: Skydive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of four; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
+![Decision map: SkyLive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of four; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
 
-With Skydive on, the app decides in order: ② a fixed phrase is done at once (no model, ~0.3 s); ③ heavy-work words go straight to Codex; ④ everything else goes to jev-latest, which picks one of four:
+With SkyLive on, the app decides in order: ② a fixed phrase is done at once (no model, ~0.3 s); ③ heavy-work words go straight to Codex; ④ everything else goes to jev-latest, which picks one of four:
 
 - **An answer** → gpt-live answers from what it sees and hears.
 - **In one go** → gpt-realtime gives all the steps from the element list in one reply, silently; the Operator runs them (~1–2 s). If it can't, the planner loop takes over.
 - **Several steps** → the terra planner loop looks, writes, runs and checks until it is done; if it can't finish, Codex.
 - **Heavy work** → Codex on your Mac.
 
-Whatever the direction, a step that can't be undone stops and asks you first, and gpt-live tells you the result. With Skydive off, gpt-live decides by itself (⑧). Each direction in full — every branch, and what each step depends on:
+Whatever the direction, a step that can't be undone stops and asks you first, and gpt-live tells you the result. With SkyLive off, gpt-live decides by itself (⑧). Each direction in full — every branch, and what each step depends on:
 
 <details>
 <summary><b>1. Ask</b> — gpt-live-1.2 answers from your voice, the shared screen or the camera</summary>
@@ -194,7 +194,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` on the same resource does one-step requests. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → Skydive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` on the same resource does one-step requests. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
 
    ```bash
@@ -203,7 +203,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
    Drag `Azure Live for Codex.app` from `out/` into Applications. Run `scripts/setup-signing.sh` once first, so system permissions survive rebuilds.
 3. **Permissions**: on first use, allow Microphone, Camera, Screen & System Audio Recording, and Accessibility; the first time it works in Calendar / Notes / Mail / Finder, allow Automation.
-4. **Start**: pick a working folder under Projects on the left and start a call at the bottom right; toggle Skydive with a shortcut (`Control+Option+Command+Space` is a good choice, clear of the input-source switch on `Control+Space`).
+4. **Start**: pick a working folder under Projects on the left and start a call at the bottom right; toggle SkyLive with a shortcut (`Control+Option+Command+Space` is a good choice, clear of the input-source switch on `Control+Space`).
 
 ## Development
 
@@ -223,7 +223,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - Tasks handed to Codex are slow: about 5–14 s per step, often 1–3 minutes per task.
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
-- Pressing Esc twice stops Skydive in any app (including in Calculator, where Esc twice clears the display).
+- Pressing Esc twice stops SkyLive in any app (including in Calculator, where Esc twice clears the display).
 - The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the planner model looks at the screenshot.
 - Azure's response time varies: the planner model's first token takes 1–4.5 s, so a turn is 2–6 s.
 - Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than the planner model.

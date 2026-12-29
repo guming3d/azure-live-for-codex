@@ -1530,8 +1530,8 @@ function updateTray(): void {
   const sky = skydive.state;
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: sky.active ? `Skydive${tr("：", ": ")}${sky.message ?? sky.phase}` : tr("Skydive 未开启", "Skydive is off"), enabled: false },
-      sky.active ? { label: tr(`停止 Skydive（${state.settings.skydiveShortcut}）`, `Stop Skydive (${state.settings.skydiveShortcut})`), click: () => void stopSkydive("tray") } : { label: tr(`开始 Skydive（${state.settings.skydiveShortcut}）`, `Start Skydive (${state.settings.skydiveShortcut})`), click: () => void startSkydive() },
+      { label: sky.active ? `SkyLive${tr("：", ": ")}${sky.message ?? sky.phase}` : tr("SkyLive 未开启", "SkyLive is off"), enabled: false },
+      sky.active ? { label: tr(`停止 SkyLive（${state.settings.skydiveShortcut}）`, `Stop SkyLive (${state.settings.skydiveShortcut})`), click: () => void stopSkydive("tray") } : { label: tr(`开始 SkyLive（${state.settings.skydiveShortcut}）`, `Start SkyLive (${state.settings.skydiveShortcut})`), click: () => void startSkydive() },
       { type: "separator" },
       { label: tr("打开 Azure Live for Codex", "Open Azure Live for Codex"), click: () => { if (!win) createWindow(); win!.show(); win!.focus(); } },
       { label: tr("退出", "Quit"), role: "quit" },

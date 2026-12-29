@@ -119,7 +119,7 @@ try {
   // Settings pages, whole and at a fixed size.
   const open = "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='设置')?.click()";
   const go = (label) => `${open}; await new Promise(r=>setTimeout(r,300)); const b=[...document.querySelectorAll('.settings-nav .nav-item')].find(b=>b.textContent.trim()===${JSON.stringify(label)}); if(!b) throw new Error("no nav ${label}"); b.click();`;
-  await shootMain("settings.png", go("Skydive"));
+  await shootMain("settings.png", go("SkyLive"));
   await shootMain("settings-privacy.png", go("数据与隐私"));
   await ev("[...document.querySelectorAll('.settings-nav .nav-item')].find(b=>b.textContent.trim()==='返回应用')?.click()");
   done.push("settings.png", "settings-privacy.png");
