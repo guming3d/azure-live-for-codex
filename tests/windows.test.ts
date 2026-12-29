@@ -1,13 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DefaultAzureCredential } from "@azure/identity";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { findWindowsCli, windowsFileKey } from "../src/main/windows";
+import { findWindowsCli, windowsFileSettings } from "../src/main/windows";
 import { WindowPicker } from "../src/main/windowPicker";
 import { WindowsControl, type ControlScope } from "../src/main/skydive/windowsControl";
 import { officeRequest, runWindowsTask, type WindowsTask } from "../src/main/skydive/windowsPlanner";
 import { desktopAction, type WindowsList } from "../src/main/skydive/windowsDesktop";
-import { appRequest, outlookChoice, projectDetail, windowsIntent, windowsRequest } from "../src/main/skydive/windowsAppCommands";
+import { appRequest, inputApp, outlookChoice, proposalTarget, restrictedTarget } from "../src/main/skydive/windowsAppCommands";
+import { decisionOptions, decisionRequest, readDecision, WindowsDecision } from "../src/main/skydive/windowsDecision";
 import { matchesProposal } from "../src/main/skydive/windowsProposal";
 import { folderName } from "../src/shared/platform";
 
@@ -42,14 +44,10 @@ describe("Windows .env fallback", () => {
     return root;
   }
 
-  it("parses only the Azure key without overriding the provider or importing other variables", () => {
+  it("reads only the Azure key and Decision settings, not provider overrides or other variables", () => {
     const root = fixture();
-    const env = { PATH: "original" };
-    writeFileSync(join(root, ".env"), `PATH=ignored\r\nOTHER_KEY=ignored\r\n${key}="quoted#value=" # comment\r\n`);
-    expect(windowsFileKey(root, key, env)).toBe("quoted#value=");
-    expect(env).toEqual({ PATH: "original" });
-    expect(windowsFileKey(root, key, { [key]: "existing" })).toBeNull();
-    expect(windowsFileKey(root, "OTHER_KEY", env)).toBeNull();
+    writeFileSync(join(root, ".env"), `PATH=ignored\r\nOTHER_KEY=ignored\r\n${key}="quoted#value=" # comment\r\nAZURE_DECISION_DEPLOYMENT=router\r\n`);
+    expect(windowsFileSettings(root)).toEqual({ [key]: "quoted#value=", AZURE_DECISION_DEPLOYMENT: "router" });
   });
 
   it("uses the checkout only for this app's local build and respects an adjacent .env", () => {
@@ -58,11 +56,11 @@ describe("Windows .env fallback", () => {
     mkdirSync(appDir, { recursive: true });
     writeFileSync(join(root, ".env"), `${key}=checkout`);
     writeFileSync(join(root, "package.json"), JSON.stringify({ name: "another-app" }));
-    expect(windowsFileKey(appDir, key, {})).toBeNull();
+    expect(windowsFileSettings(appDir)).toEqual({});
     writeFileSync(join(root, "package.json"), JSON.stringify({ name: "azure-live-for-codex" }));
-    expect(windowsFileKey(appDir, key, {})).toBe("checkout");
+    expect(windowsFileSettings(appDir)[key]).toBe("checkout");
     writeFileSync(join(appDir, ".env"), `${key}="   "`);
-    expect(windowsFileKey(appDir, key, {})).toBeNull();
+    expect(windowsFileSettings(appDir)).toEqual({});
   });
 });
 
@@ -113,16 +111,56 @@ describe("Windows capture picker", () => {
 });
 
 describe("Windows control decisions", () => {
-  const request = { text: "Type the new title", delegationId: "d" };
+  const request = { text: "Type the new title", delegationId: "d", route: "windows" as const };
   const targets = [{ id: "a", app: "Edge", title: "Same" }, { id: "b", app: "Edge", title: "Same" }];
   function setup() {
     const scope: ControlScope = { capture: { session: "call", display: 1, source: "screen", label: "Display 1" }, mode: "background" };
     const send = vi.fn(async (_cmd: Record<string, unknown>) => ({ ok: true, targets }));
     const revoke = vi.fn((_reason: string) => { control.invalidate(); });
-    const control = new WindowsControl({ send, scope: () => scope, revoke, changed: vi.fn(), show: vi.fn(), log: vi.fn() });
+    const show = vi.fn();
+    const control = new WindowsControl({ send, scope: () => scope, revoke, changed: vi.fn(), show, log: vi.fn() });
     onTestFinished(() => control.invalidate());
-    return { control, scope, send, revoke };
+    return { control, scope, send, revoke, show };
   }
+
+  it("only a fresh desktop switch gesture grants the shared display, without a picker or queued request", async () => {
+    const { control, scope, send, show } = setup();
+    scope.mode = "auto";
+    await control.ask(request);
+    await control.ask(request, true);
+    expect(send).not.toHaveBeenCalled();
+    const epoch = control.epoch;
+    await Promise.all([control.enableDesktop(epoch), control.enableDesktop(epoch)]);
+    expect(show).not.toHaveBeenCalled();
+    expect(control.prompt).toBeUndefined();
+    expect(control.grant).toMatchObject({ mode: "auto", capture: scope.capture, target: null, once: false });
+    expect(send).toHaveBeenCalledExactlyOnceWith({ op: "enableDesktop", scope: control.grant!.id });
+    control.invalidate();
+    await control.enableDesktop(epoch);
+    expect(control.grant).toBeUndefined();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("discards a pending switch on revoke, and stays off if the helper fails", async () => {
+    const { control, scope, send, revoke } = setup();
+    scope.mode = "auto";
+    const enabling = control.enableDesktop(control.epoch);
+    control.invalidate();
+    expect(await enabling).toBeUndefined();
+    send.mockRejectedValueOnce(new Error("helper stopped"));
+    await control.enableDesktop(control.epoch);
+    expect(revoke).toHaveBeenCalledWith("provider");
+    expect(control.grant).toBeUndefined();
+    expect(control.waiting).toBe(false);
+  });
+
+  it.each(["background", "drive", "guide", "dryRun"] as const)("cannot override manual %s permissions with the switch", async mode => {
+    const { control, scope, send } = setup();
+    scope.mode = mode;
+    await control.enableDesktop(control.epoch);
+    expect(send).not.toHaveBeenCalled();
+    expect(control.grant).toBeUndefined();
+  });
 
   it("only discovers metadata before consent, binds the chosen duplicate once and rejects replay", async () => {
     const { control, send } = setup();
@@ -199,52 +237,119 @@ describe("Windows control decisions", () => {
   });
 });
 
-describe("Windows request routing", () => {
-  it("recognizes coding delegation and its follow-ups without treating a desktop command as an amendment", () => {
-    expect(windowsRequest("帮我创建一个编程的任务发给Codex")).toEqual({ kind: "project", needsDetails: true });
-    expect(windowsRequest("Give Codex a coding task")).toEqual({ kind: "project", needsDetails: true });
-    expect(windowsRequest("请把这个编程任务交给 Codex：用 Python 递归计算 1 到 100 的和。")).toEqual({ kind: "project", needsDetails: false });
-    expect(windowsRequest("Ask Codex to review the project")).toEqual({ kind: "project", needsDetails: false });
-    for (const fragment of ["就写一个递归的程序就行,很简单", "就用Python吧", ",然后从1到100", "Use Python"]) expect(projectDetail(fragment)).toBe(true);
-    for (const unrelated of ["对", "切换到 Edge", "然后打开 Edge", "Open File Explorer", "怎么打开项目？"]) expect(projectDetail(unrelated)).toBe(false);
+describe("Windows Decision routing", () => {
+  const provider = "https://example-resource.services.ai.azure.com/openai/v1";
+  function result(choice: string, probability = 1, followup = false) {
+    const request = decisionRequest("router", "", followup ? { kind: "draft", request: "Analyze logs" } : undefined);
+    const labels = Object.keys(request.questions.route.criteria);
+    const probabilities = Object.fromEntries(labels.map(label => [label, label === choice ? probability : (1 - probability) / (labels.length - 1)]));
+    return { answers: { route: { type: "choice", choice, probabilities } } };
+  }
+
+  it("defaults to Entra, validates the endpoint and never reuses a provider key across origins", () => {
+    expect(decisionOptions(provider, {}, "unused")).toMatchObject({
+      endpoint: "https://example-resource.services.ai.azure.com/providers/microsoft/v1/systemone", apiKey: undefined,
+    });
+    for (const endpoint of ["http://127.0.0.1:7000", "https://example.org", `${provider}/extra`, "https://example-resource.services.ai.azure.com.evil.test"])
+      expect(() => decisionOptions(provider, { AZURE_DECISION_ENDPOINT: endpoint }, null)).toThrow("endpoint");
+    expect(() => decisionOptions(provider, { AZURE_DECISION_AUTH: "api-key", AZURE_DECISION_ENDPOINT: "https://your-resource.services.ai.azure.com" }, "unused")).toThrow("auth");
+    expect(() => decisionOptions(provider, { AZURE_DECISION_MIN_CONFIDENCE: "NaN" }, null)).toThrow("configuration");
   });
 
+  it("uses the model choice rather than trigger phrases, with only the user's text and bounded follow-up context", async () => {
+    const fetch = vi.fn(async (_endpoint: string, _init: RequestInit) => Response.json(result("followup", 0.9, true)));
+    vi.stubGlobal("fetch", fetch);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const options = decisionOptions("http://127.0.0.1:7000/openai/v1", { AZURE_DECISION_DEPLOYMENT: "router" }, null);
+    const context = { kind: "draft" as const, request: "x".repeat(650), screen: "private" };
+    const route = await new WindowsDecision(options).classify("就用 Rust 吧", context, new AbortController().signal);
+    expect(route).toEqual({ route: "followup", probability: 0.9 });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:7000/providers/microsoft/v1/systemone");
+    expect(init.headers).toEqual({ "Content-Type": "application/json" });
+    const body = JSON.parse(String(init.body));
+    expect(body.model).toBe("router");
+    expect(body.state).toEqual({ request: "就用 Rust 吧", context: { kind: "draft", request: "x".repeat(600) } });
+    expect(body.questions.route.type).toBe("choice");
+  });
+
+  it("clarifies uncertain choices and rejects malformed results, stale follow-ups and non-winning labels", () => {
+    expect(readDecision(result("windows", 0.69), 0.7, false).route).toBe("clarify");
+    expect(readDecision(result("codex", 0.7), 0.7, false).route).toBe("codex");
+    for (const invalid of [null, result("execute"), result("followup", 1, true), result("windows", 0.01), result("codex", NaN)])
+      expect(() => readDecision(invalid, 0.7, false)).toThrow("response");
+  });
+
+  it("does not retry or guess on HTTP failure or cancellation", async () => {
+    const fetch = vi.fn(async () => new Response("private", { status: 429 }));
+    vi.stubGlobal("fetch", fetch);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const router = new WindowsDecision(decisionOptions("http://127.0.0.1:7000", {}, null));
+    const cancel = new AbortController();
+    await expect(router.classify("open Word", undefined, cancel.signal)).rejects.toThrow("HTTP 429");
+    cancel.abort();
+    await expect(router.classify("analyze logs", undefined, cancel.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a credential lookup that ignores abort without dispatching the request", async () => {
+    const token = vi.spyOn(DefaultAzureCredential.prototype, "getToken").mockImplementation(() => new Promise(() => {}));
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    onTestFinished(() => { token.mockRestore(); vi.unstubAllGlobals(); });
+    const cancel = new AbortController();
+    const routing = new WindowsDecision(decisionOptions(provider, {}, null)).classify("Open Word", undefined, cancel.signal);
+    cancel.abort();
+    await expect(routing).rejects.toMatchObject({ name: "AbortError" });
+    expect(token).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Windows local action validation", () => {
   it("keeps edition choices separate from standalone requests and preserves switch vs open", () => {
     expect(appRequest("新版")).toBeUndefined();
     expect(outlookChoice("新版。", "open")).toEqual({ kind: "open", name: "new Outlook" });
     expect(outlookChoice("Classic", "switch")).toEqual({ kind: "switch", name: "classic Outlook" });
     expect(outlookChoice("新版，然后发邮件", "open")).toBeUndefined();
-    expect(windowsRequest("你能确认你和Codex的连接是好的吗,帮我通过Codex打开一下Terminal").kind).toBe("terminal");
-    expect(windowsRequest("Is Codex connected?").kind).toBe("status");
+    expect(restrictedTarget("你能确认你和Codex的连接是好的吗,帮我通过Codex打开一下Terminal")).toBe("terminal");
   });
 
   it("allows a Codex proposal only for the original, complete, locally recognized app action", () => {
-    const r = windowsRequest("你通过Codex来让我打开Outlook嘛");
-    expect(r).toEqual({ kind: "assisted", app: { kind: "open", name: "Outlook" } });
-    if (r.kind !== "assisted") throw Error("Expected an app proposal");
-    expect(matchesProposal('{"command":"open Outlook"}', r.app)).toBe(true);
+    const app = proposalTarget("你通过Codex来让我打开Outlook嘛")!;
+    expect(app).toEqual({ kind: "open", name: "Outlook" });
+    expect(matchesProposal('{"command":"open Outlook"}', app)).toBe(true);
     for (const reply of ['{"command":"open new Outlook"}', '{"command":"switch to Outlook"}', '{"command":"open Edge"}',
       '{"command":"open Outlook","then":"send"}', '{"command":"open Outlook and read mail"}', "open Outlook"])
-      expect(matchesProposal(reply, r.app)).toBe(false);
+      expect(matchesProposal(reply, app)).toBe(false);
     expect(matchesProposal('{"command":"put Excel and Edge side by side"}', { kind: "pair", left: "Edge", right: "Excel" })).toBe(false);
-    expect(windowsRequest("Use Codex to open Outlook and read my messages").kind).toBe("outlookOnly");
-    expect(windowsRequest("Use Codex to open Edge --new-window").kind).toBe("unsupportedCodex");
-    expect(windowsRequest("Don't open Edge via Codex").kind).toBe("conversation");
+    expect(proposalTarget("Use Codex to open Outlook and read my messages")).toBeUndefined();
+    expect(proposalTarget("Use Codex to open Edge --new-window")).toBeUndefined();
+    expect(proposalTarget("Don't open Edge via Codex")).toBeUndefined();
     expect(appRequest("操作一下 Excel，把 Edge 放到最前面")).toBeUndefined();
   });
 
-  it.each([
-    "What kind of action you can take", "So you cannot controlling the mouse Mm my desktop",
-    "I do not see Outlook open, but see some terminal commands opening", ", Excel",
-    "How do I open Edge?", "Don't open Excel", "你能操作鼠标吗？", "怎么打开 Outlook？",
-  ])("keeps conversation or a fragment out of the desktop queue: %s", text => {
-    expect(windowsIntent(text)).toBe("conversation");
+  it("explains self-targeted desktop input without intercepting questions, literal text or coding tasks", () => {
+    for (const text of ["It's Azure Live for Codex.", "Type hello in Azure Live for Codex", "在 Azure Live for Codex 里输入你好"])
+      expect(restrictedTarget(text)).toBe("selfTarget");
+    expect(restrictedTarget("What is Azure Live for Codex?")).toBeUndefined();
+    expect(restrictedTarget("Type Azure Live for Codex in Notepad")).toBeUndefined();
+    expect(restrictedTarget("Ask Codex to review the Azure Live for Codex project")).toBeUndefined();
+  });
+
+  it("resolves an explicit input target, never a quoted payload or a mail app", () => {
+    expect(inputApp('In the window titled "Calculator", press Seven, Plus, Five, then Equals. Verify the display.'))
+      .toEqual({ name: "Calculator", title: "Calculator" });
+    expect(inputApp("In Edge, type hello in the address bar")?.name).toBe("Edge");
+    expect(inputApp("在计算器中按七")?.name).toBe("Calculator");
+    expect(inputApp('Type "In Calculator, press Seven" in Notepad')).toBeUndefined();
+    expect(inputApp("In Outlook, click the first message")).toBeUndefined();
   });
 
   it("does not reduce a compound task, mail operation, file or shell argument to an app command", () => {
-    expect(windowsIntent("Open the Data Sorted Enriched Excel file")).toBe("workbook");
-    expect(windowsIntent("打开销售报表.xlsx")).toBe("workbook");
-    expect(windowsIntent("Open Outlook and read my messages")).toBe("outlookOnly");
+    expect(restrictedTarget("Open the Data Sorted Enriched Excel file")).toBe("workbook");
+    expect(restrictedTarget("打开销售报表.xlsx")).toBe("workbook");
+    expect(restrictedTarget("Open Outlook and read my messages")).toBe("outlookOnly");
     for (const text of ["Open Edge --new-window", "Open cmd.exe", "Open Excel and delete rows", "打开 Edge，然后输入网址"])
       expect(appRequest(text)).toBeUndefined();
   });
@@ -363,7 +468,7 @@ describe("Windows Skydive planner", () => {
     const ambiguous = displayScenario();
     ambiguous.windows.shift();
     ambiguous.windows.push({ ...ambiguous.windows[0]!, id: "W9" });
-    expect(await runWindowsTask(text, ambiguous.task)).toMatchObject({ reason: "ambiguous" });
+    expect(await runWindowsTask(text, ambiguous.task)).toMatchObject({ reason: "ambiguous", fallback: undefined });
     expect(ambiguous.actions()).toEqual([]);
     for (const outcome of ["changed", "unverified", "stopped"]) {
       const { send, task, windows, actions, stop } = displayScenario();
@@ -378,6 +483,7 @@ describe("Windows Skydive planner", () => {
       });
       const result = await runWindowsTask(text, task);
       expect(result.feedback).toBe(outcome === "stopped" ? null : outcome === "changed" ? "failed" : "unverified");
+      expect(result.fallback).toBeUndefined();
       expect(actions()).toHaveLength(1);
       if (outcome === "stopped") expect(task.log).toHaveBeenCalledWith("windows.action", expect.objectContaining({ kind: "left", reason: "stopped" }));
     }
@@ -442,6 +548,20 @@ describe("Windows Skydive planner", () => {
     expect(switcher.task.confirm).not.toHaveBeenCalled();
   });
 
+  it("allows an inactive target in auto, but waits for Run before keyboard input and pauses on refused focus", async () => {
+    const { task, windows, send, actions } = displayScenario('open "use W2"', "press ctrl+f");
+    windows[0]!.foreground = false;
+    const original = send.getMockImplementation()!;
+    send.mockImplementation(cmd => cmd.op === "act" ? Promise.resolve({ ok: false, refused: "foreground" }) : original(cmd));
+    task.confirm = vi.fn(async () => {
+      expect(actions().map(cmd => cmd.action)).toEqual(["use"]);
+      return true;
+    });
+    expect(await runWindowsTask("Find text in Edge", { ...task, mode: "auto" })).toMatchObject({ pause: true, reason: "foreground" });
+    expect(task.confirm).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/Regional sales.*control\+f/), "press");
+    expect(actions()[1]).toMatchObject({ op: "act", activate: false, steps: [{ key: "f", mods: ["ctrl"] }] });
+  });
+
   it("can launch from an empty display and only opens the requested Settings page after approval", async () => {
     const { task, windows, actions } = displayScenario('open "Edge"', 'open "Settings display"');
     windows.length = 0;
@@ -456,6 +576,7 @@ describe("Windows Skydive planner", () => {
       const { task, send } = scenario(line);
       const result = await runWindowsTask("Show me how", { ...task, mode });
       expect(result.status).toBe("asked");
+      expect(result.fallback).toBeUndefined();
       expect(send.mock.calls).toEqual([[{ op: "list", activate: false }]]);
       expect(result.feedback).toBeNull();
       expect(task.confirm).not.toHaveBeenCalled();
@@ -486,10 +607,10 @@ describe("Windows Skydive planner", () => {
 
   it("distinguishes an unsupported done claim from a read-only answer", async () => {
     const { task, send } = scenario('done "I clicked Send"');
-    expect(await runWindowsTask("Send my reply", task)).toMatchObject({ feedback: "noAction", text: "" });
+    expect(await runWindowsTask("Send my reply", task)).toMatchObject({ feedback: "noAction", text: "", fallback: "noStep" });
     expect(send).toHaveBeenCalledTimes(1);
     const question = scenario('say "Inbox"');
-    expect(await runWindowsTask("Which page?", question.task)).toMatchObject({ feedback: null, status: "asked", text: "Inbox" });
+    expect(await runWindowsTask("Which page?", question.task)).toMatchObject({ feedback: null, status: "asked", text: "Inbox", fallback: undefined });
   });
 
   it("requires every attempted step to be verified, including when the planner emits done immediately", async () => {
@@ -519,7 +640,7 @@ describe("Windows Skydive planner", () => {
       .mockResolvedValueOnce({ ok: false, refused: "unsupported control" });
     const result = await runWindowsTask("Send my reply", task);
     expect(result).toMatchObject({ status: "failed", feedback: "failed", text: expect.stringContaining("不支持") });
-    expect(task.log).toHaveBeenCalledWith("windows.action", { kind: "press", ok: false, verified: false, reason: "unsupported" });
+    expect(task.log).toHaveBeenCalledWith("windows.action", { kind: "press", ok: false, verified: false, reason: "unsupported", ms: expect.any(Number) });
     expect(send).toHaveBeenCalledTimes(2);
     expect(stream).toHaveBeenCalledTimes(1);
   });
@@ -566,20 +687,55 @@ describe("Windows Skydive planner", () => {
     expect(JSON.stringify(vi.mocked(task.log).mock.calls)).not.toMatch(/Project plan|Title|Form/);
   });
 
-  it.each(["changed", "empty", "protected", "timeout"])("reports %s without planning, screenshots or fallback", async reason => {
+  it.each(["changed", "empty", "provider", "permission", "protected", "timeout"])("offers fallback only on safe read failures: %s", async reason => {
     const { task, send, stream } = scenario("press #1");
     send.mockResolvedValue(reason === "empty" ? { ok: true, list: { app: "Edge", window: "Inbox", pid: 3, elements: [] } } : { ok: false, refused: reason });
-    expect(await runWindowsTask("Send", task)).toMatchObject({ status: "failed", feedback: "failed" });
-    expect(task.log).toHaveBeenCalledWith("windows.read", expect.objectContaining({ reason }));
+    const result = await runWindowsTask("Send", task);
+    expect(result).toMatchObject({ status: "failed", feedback: "failed" });
+    const retryable = reason === "empty" || reason === "provider";
+    expect(result.fallback).toBe(retryable ? reason : undefined);
+    expect(task.log).toHaveBeenCalledWith("windows.read", expect.objectContaining({ reason: reason === "permission" ? "protected" : reason }));
     expect(stream).not.toHaveBeenCalled();
-    expect(send).toHaveBeenCalledTimes(reason === "empty" ? 2 : 1);
+    expect(send).toHaveBeenCalledTimes(retryable ? 2 : 1);
   });
 
-  it("does not convert parsing failures into Codex work", async () => {
+  it("offers review on a missing target, no supported step or planning limit without executing any action", async () => {
+    const missing = displayScenario();
+    expect((await runWindowsTask("Switch to Word", missing.task)).fallback).toBe("noWindow");
+    expect(missing.actions()).toEqual([]);
+    for (const [line, reason] of [['handoff "unavailable"', "noStep"], ['note "Waiting"', "limit"]] as const) {
+      const { task, actions } = displayScenario(...Array(12).fill(line));
+      const result = await runWindowsTask("Export project notes to PDF", task);
+      expect(result.fallback).toBe(reason);
+      expect(result.text).not.toContain("unavailable");
+      expect(actions()).toEqual([]);
+    }
+  });
+
+  it("never offers a second executor after an attempted action, even selection, cancellation or an uncertain reply", async () => {
+    for (const step of ['open "use W2"', 'open "switch W2"', 'open "left W2"']) {
+      const { task, actions } = displayScenario(step, 'handoff "unavailable"');
+      expect(await runWindowsTask("Export project notes", task)).toMatchObject({ actionSent: true, fallback: undefined });
+      expect(actions()).toHaveLength(1);
+    }
+    const resumed = displayScenario('handoff "unavailable"');
+    expect((await runWindowsTask("Continue", { ...resumed.task, priorAction: true })).fallback).toBeUndefined();
+    const rejected = scenario("press #1");
+    rejected.task.confirm = vi.fn(async () => false);
+    expect(await runWindowsTask("Click Send", rejected.task)).toMatchObject({ feedback: "cancelled", fallback: undefined });
+    for (const reply of [{ ok: false, refused: "provider" }, { ok: true, verified: false }]) {
+      const setup = displayScenario('open "switch W2"');
+      const original = setup.send.getMockImplementation()!;
+      setup.send.mockImplementation(async cmd => cmd.op === "list" ? original(cmd) : reply);
+      expect(await runWindowsTask("Switch to Edge", setup.task)).toMatchObject({ actionSent: true, fallback: undefined });
+    }
+  });
+
+  it("does not convert parsing failures or arbitrary planner instructions into Codex work", async () => {
     const rejected = scenario("press #999", "press #999");
-    expect((await runWindowsTask("Show current page", rejected.task)).status).toBe("failed");
+    expect(await runWindowsTask("Show current page", rejected.task)).toMatchObject({ status: "failed", fallback: undefined });
     const { task } = scenario('handoff "Review the project"');
-    expect((await runWindowsTask("Review the project", task)).status).toBe("handoff");
+    expect(await runWindowsTask("Review the project", task)).toMatchObject({ status: "failed", feedback: "refused", fallback: undefined });
   });
 
   it("narrows Office requests to literal data for new unsaved documents", () => {

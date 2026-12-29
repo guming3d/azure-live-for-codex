@@ -44,6 +44,23 @@ const started = (id: string) => ({ type: "session.started", session: { id } });
 const delegation = (id: string) => ({ type: "session.delegation.created", delegation: { id, type: "delegation", target: "client" } });
 
 describe("DelegationBridge", () => {
+  it("keeps a reviewed Windows fallback on the original delegation without desktop context or access", async () => {
+    const h = harness({ desktopEpoch: () => 1, computerUse: () => true, promptOverride: () => "private window controls" });
+    h.ev("s1", started("s1"));
+    h.bridge.setShare({ kind: "screen", label: "private screen" });
+    h.user("s1", "private discussion");
+    h.ev("s1", { type: "session.output_transcript.delta", delta: "ack" });
+    const request = "Export the project notes to PDF";
+    await h.bridge.runTask(request, "export", "windowsFallback");
+    expect(h.turns).toHaveLength(1);
+    expect(h.turns[0]).toMatchObject({ readOnly: true, imagePaths: [] });
+    expect(h.turns[0]!.text).toContain(request);
+    expect(h.turns[0]!.text).toContain("不要通过脚本控制桌面");
+    expect(h.turns[0]!.text).not.toMatch(/private|使用你自带的电脑操作/);
+    expect(h.bridge.task?.request).toBe(request);
+    expect(h.sent.at(-1)).toMatchObject({ delegation_id: "export", content: expect.stringContaining("已开始") });
+  });
+
   it("reports the approved Windows task to the original delegation without including unrelated speech", async () => {
     const h = harness({ desktopEpoch: () => 1 });
     h.ev("s1", started("s1"));
@@ -81,6 +98,31 @@ describe("DelegationBridge", () => {
     expect(intercepted).toEqual(["Type in this window", "Delete"]);
     expect(h.steers).toEqual([]);
     expect(h.turns).toHaveLength(1);
+  });
+
+  it("lets stop interrupt a pending Windows decision and discards offers queued in the old review", async () => {
+    let epoch = "1:0";
+    const seen: string[] = [];
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    const h = harness({
+      desktopEpoch: () => epoch, autoRoute: () => false,
+      interruptRouting: text => {
+        if (text === "stop") { epoch = "1:1"; release(); }
+      },
+      intercept: async text => {
+        seen.push(text);
+        await wait;
+        return { desktop: null };
+      },
+    });
+    const first = h.bridge.submitText("Analyze the logs");
+    await h.flush();
+    const queued = h.bridge.submitText("Use Rust");
+    const stop = h.bridge.submitText("stop");
+    await Promise.all([first, queued, stop]);
+    expect(seen).toEqual(["Analyze the logs", "stop"]);
+    expect(h.turns).toHaveLength(0);
   });
 
   it("starts one Codex turn per delegation, using the transcript, and silences the auto-acknowledgement first", async () => {

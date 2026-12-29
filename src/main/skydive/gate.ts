@@ -28,7 +28,9 @@ export const MODE_RULES: Record<ActMode, ModeRules> = {
   guide: { acts: false, activate: false, codex: false, liveCoords: true, get label() { return tr("引导", "Guide"); } },
 };
 
-export function modeRules(mode: ActMode | undefined): ModeRules {
+export function modeRules(mode: ActMode | "auto" | undefined): ModeRules {
+  // Windows automatic control never requests blanket activation or pointer access.
+  if (mode === "auto") return MODE_RULES.background;
   return MODE_RULES[mode ?? "background"] ?? MODE_RULES.background;
 }
 
@@ -105,15 +107,15 @@ export function countdownOnly(reasons: string[]): boolean {
 // English after spaces and apostrophes are removed ("go ahead" → "goahead", "that's it" → "thatsit").
 const YES_WORD = "确认|确定|执行|可以了?|好的?|是的?|对|行|没问题|继续|发送|发出去|发了?|删吧|删除吧|就这样|就是他|就是这个|yes|yeah|yep|sure|ok|okay|confirm(?:ed)?|goahead|go|doit|proceed|continue|run(?:it)?|send(?:it)?|thatsit|thatsright|right";
 const YES = new RegExp(`^(?:(?:${YES_WORD})(?:吧|了|啊|呀|呢)?)+$`, "i");
-const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|nope|cancel|stop|dont|nevermind|abort|wait|holdon)/i;
+const NO = /^(取消|不要|不用|算了|别|停|先别|不|nope|no\b|cancel\b|stop\b|dont\b|never\s*mind\b|abort\b|wait\b|hold\s*on\b)/i;
 
 /** The user's answer to a pending confirmation: yes, no, or something else (a new request; the pending one is dropped). */
 export function confirmAnswer(text: string): "yes" | "no" | "other" {
-  let t = text.trim().replace(/[\s。！!.，,、?？~～…'’]+/g, "");
-  for (let i = 0; i < 3; i++) t = t.replace(/^(嗯|那|那就|请|帮我|跟他|给他|给她|跟她|你|please|just|um|uh|so)/i, "");
+  let t = text.replace(/['’]/g, "").replace(/[\s。！!.，,、?？~～…]+/g, " ").trim();
+  for (let i = 0; i < 3; i++) t = t.replace(/^(嗯|那|那就|请|帮我|跟他|给他|给她|跟她|你|please|just|um|uh|so)\s*/i, "");
   if (!t) return "other";
   if (NO.test(t)) return "no";
-  if (YES.test(t)) return "yes";
+  if (YES.test(t.replace(/ /g, ""))) return "yes";
   return "other";
 }
 

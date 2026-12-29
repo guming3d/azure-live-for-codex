@@ -65,14 +65,16 @@ export interface BridgeDeps {
   /** Skydive mode: every settled user utterance becomes a task, even if GPT-Live does not delegate. */
   autoRoute?(): boolean;
   /** Scoped desktop sessions must not steer an existing project task or inherit queued requests. */
-  desktopEpoch?(): number | undefined;
+  desktopEpoch?(): number | string | undefined;
+  /** Stop must reach a pending classifier before waiting for the serialized offer queue. */
+  interruptRouting?(text: string): void;
   /** Extra wait before auto-routing (the fast channel needs ~2 s for Live to say a click). */
   autoRouteDelayMs?(): number;
   /**
    * Skydive: offered a settled utterance before it goes to Codex (silent acting, docs/MODEL-CHOICE.md §7).
    * True means handled synchronously; false sends it on to Codex. Windows reports a desktop
    * state instead, or null when the original request will report the outcome of a spoken answer.
-   * Not called while a Codex task is running: follow-ups still steer that task.
+   * Only scoped Windows sessions intercept follow-ups to a running Codex task.
    */
   intercept?(text: string, input: "voice" | "text", delegationId: string | null): Promise<InterceptResult>;
   /** The user is speaking (every input-transcript delta); lets the app prepare ahead of the request. */
@@ -172,7 +174,7 @@ export class DelegationBridge {
     this.answeredFrom = 0;
     this.answeredUpTo = 0;
     this.seenDelegations.clear();
-    this.addSystem(tr("Live 会话已连接", "Live session connected"));
+    this.addSystem(tr("Live 会话已连接", "Live session connected"), true);
     this.connectedEntry = this.entrySeq;
     if (this.share.kind !== "none") this.sendShareContext();
     // A task that outlived the previous session keeps running; tell the new session about it quietly.
@@ -280,9 +282,9 @@ export class DelegationBridge {
     if (this.transcript.length > 400) this.transcript.splice(0, this.transcript.length - 400);
   }
 
-  private addSystem(text: string): void {
+  private addSystem(text: string, sessionStart?: boolean): void {
     const t = this.transcript[this.transcript.length - 1]?.endMs ?? 0;
-    this.transcript.push({ id: ++this.entrySeq, role: "system", text, startMs: t, endMs: t });
+    this.transcript.push({ id: ++this.entrySeq, role: "system", text, startMs: t, endMs: t, sessionStart });
   }
 
   /** A key outcome in the conversation itself (asked, confirmed, cancelled and by whom, done, handed off): the
@@ -377,6 +379,7 @@ export class DelegationBridge {
 
   /** Give the intercept a chance first; anything it does not handle becomes a Codex task. */
   private offer(text: string, delegationId: string | null, input: "voice" | "text"): Promise<void> {
+    this.deps.interruptRouting?.(text);
     const epoch = this.deps.desktopEpoch?.();
     const run = this.offerChain.then(() => {
       if (epoch === this.deps.desktopEpoch?.()) return this.offerNow(text, delegationId, input);
@@ -467,7 +470,7 @@ export class DelegationBridge {
       return;
     }
     // Skydive: a delegated utterance gets the same first chance as an auto-routed one.
-    if (this.deps.autoRoute?.()) return void (await this.offer(text, delegationId, "voice"));
+    if (epoch !== undefined || this.deps.autoRoute?.()) return void (await this.offer(text, delegationId, "voice"));
     await this.startTask(text, delegationId);
   }
 
@@ -479,7 +482,7 @@ export class DelegationBridge {
     const active = this.task && this.isActive(this.task) ? this.task : null;
     if (active && this.deps.desktopEpoch?.() === undefined) await this.steer(active, t, null);
     // Skydive: a typed request gets the same first chance as a spoken one (no transcript wait needed).
-    else if (this.deps.autoRoute?.()) await this.offer(t, null, "text");
+    else if (this.deps.desktopEpoch?.() !== undefined || this.deps.autoRoute?.()) await this.offer(t, null, "text");
     else await this.startTask(t, null);
   }
 
@@ -500,7 +503,7 @@ export class DelegationBridge {
     return s;
   }
 
-  private async startTask(request: string, delegationId: string | null): Promise<void> {
+  private async startTask(request: string, delegationId: string | null, source?: "windowsFallback"): Promise<void> {
     const hold = this.deps.holdTask?.(request) ?? null;
     if (hold) {
       if (delegationId) this.send({ type: "session.commentary.append", delegation_id: delegationId, content: hold });
@@ -540,10 +543,11 @@ export class DelegationBridge {
     try {
       task.threadId = await this.deps.ensureThread();
       const imagePaths: string[] = [];
-      const override = this.deps.promptOverride?.(task.request) ?? null;
+      const windowsFallback = source === "windowsFallback";
+      const override = windowsFallback ? null : this.deps.promptOverride?.(task.request) ?? null;
       // Skydive's own prompt too: it used to skip the screenshot, so Codex never saw the screen in Skydive and asked
       // which folder config.json was in while it stood open in the editor (2026-12-26, freefall's suite).
-      if (!task.cancelRequested && this.share.kind !== "none" && this.deps.sendKeyframes()) {
+      if (!task.cancelRequested && !windowsFallback && this.share.kind !== "none" && this.deps.sendKeyframes()) {
         const p = await this.deps.captureKeyframe().catch(() => null);
         if (p) {
           imagePaths.push(p);
@@ -559,11 +563,12 @@ export class DelegationBridge {
       const prompt = override ? override + (task.keyframe ? "\n附图是用户此刻的屏幕（共享画面的截图）。" : "") : buildTaskPrompt({
         // task.request may have grown if the user added instructions while the turn was being prepared.
         request: task.request,
-        recentContext: this.deps.desktopEpoch?.() !== undefined ? [] : this.recentContext(),
-        shareLabel: this.share.kind === "none" ? null : (this.share.label ?? this.share.kind),
+        recentContext: windowsFallback || this.deps.desktopEpoch?.() !== undefined ? [] : this.recentContext(),
+        shareLabel: windowsFallback || this.share.kind === "none" ? null : (this.share.label ?? this.share.kind),
         hasKeyframe: task.keyframe,
         readOnly: this.deps.readOnly(),
-        computerUse: this.deps.computerUse?.() ?? false,
+        computerUse: !windowsFallback && (this.deps.computerUse?.() ?? false),
+        windowsFallback,
       });
       const { turnId } = await this.deps.startTurn({ threadId: task.threadId, text: prompt, imagePaths, model, effort, readOnly: this.deps.readOnly() });
       task.turnId = turnId;
@@ -692,8 +697,8 @@ export class DelegationBridge {
 
 
   /** Start a Codex task the app has prepared itself (a request the user confirmed on the capsule). */
-  async runTask(text: string, delegationId: string | null = null): Promise<void> {
-    await this.startTask(text, delegationId);
+  async runTask(text: string, delegationId: string | null = null, source?: "windowsFallback"): Promise<void> {
+    await this.startTask(text, delegationId, source);
   }
 
   /** A scoped approval for a follow-up cannot authorize a new turn if the original one ended. */

@@ -54,7 +54,7 @@ describe("S4: what cannot be undone waits for the user", () => {
     // English, whatever the app language.
     for (const y of ["Confirm.", "yes", "Go ahead", "do it", "Sure", "Yeah, send it", "OK", "please confirm"]) expect(confirmAnswer(y), y).toBe("yes");
     for (const n of ["Cancel", "no", "Don't", "never mind", "Stop!", "wait", "nope"]) expect(confirmAnswer(n), n).toBe("no");
-    for (const o of ["open settings", "what time is it"]) expect(confirmAnswer(o), o).toBe("other");
+    for (const o of ["open settings", "what time is it", "Notepad", "Now use Rust instead"]) expect(confirmAnswer(o), o).toBe("other");
   });
 
   it("the answers the owner actually gave in Teams (2026-12-24 log) count as yes", () => {

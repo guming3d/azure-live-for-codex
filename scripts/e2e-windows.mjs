@@ -196,14 +196,29 @@ try {
   assert.ok(page, "Missing Skydive capsule");
   const capsule = await connect(page, app);
   await waitFor(capsule, `document.querySelector(".cap-btn")?.innerText === "暂停"`, "Capsule ready");
-  assert.equal(await target(`const s = await azureLive.getState(); return !s.skydive.controlTarget && !s.skydive.controlPrompt;`), true);
-  await target(`await azureLive.submitText("打开记事本");`);
+  const switchOff = `document.querySelector('.desktop-switch[aria-checked="false"]:enabled') && !s.skydive.controlTarget && !s.skydive.controlPrompt`;
+  const switchOn = `document.querySelector('.desktop-switch[aria-checked="true"]:enabled') && s.skydive.controlTarget && !s.skydive.controlPrompt`;
+  await waitFor(capsule, switchOff, "Desktop control starts off");
+  const initialEpoch = await capsule(`document.querySelector(".desktop-switch").click(); return (await azureLive.getState()).skydive.controlEpoch;`);
+  await target(`await azureLive.skydive("enableDesktop", "${initialEpoch}"); await azureLive.submitText("打开记事本");`);
+  assert.ok(await capsule(`const s = await azureLive.getState(); return !!(${switchOff}) && !s.task;`), "Neither a synthetic click, main window nor request grants access");
+  await capsule.click(".desktop-switch");
+  await waitFor(capsule, switchOn, "One local click grants display control without a prompt");
+  await capsule.click(".desktop-switch");
+  await waitFor(capsule, switchOff, "One local click revokes access");
+  await capsule(`await azureLive.skydive("enableDesktop", "${initialEpoch}");`);
+  assert.ok(await capsule(`const s = await azureLive.getState(); return !!(${switchOff});`), "Stale switch gesture rejected");
+  await target(`await azureLive.saveSettings({windowsControl:"advanced"});`);
+  await waitFor(capsule, `document.querySelector(".control-action")`, "Advanced permission controls");
+  await capsule.click(".control-action");
   await waitFor(target, `document.querySelector(".control-share") && s.skydive.controlPrompt`, "Release helper: local window picker");
   await target(`await azureLive.submitText("确认");`);
   assert.equal(await target(`const s = await azureLive.getState(); return !!s.skydive.controlPrompt && !s.skydive.controlTarget && !s.task;`), true);
   await target(`document.querySelector(".control-share").click();`);
   await waitFor(target, `!s.skydive.controlPrompt && !s.skydive.controlTarget && s.share.kind === "screen"`, "Share only");
   await target(`await azureLive.saveSettings({windowsControl:"never"}); await azureLive.skydive("control"); await azureLive.submitText("打开记事本");`);
+  await waitFor(capsule, `document.querySelector(".desktop-switch:disabled")`, "Never disables the switch");
+  await capsule(`await azureLive.skydive("enableDesktop", String((await azureLive.getState()).skydive.controlEpoch));`);
   assert.equal(await target(`const s = await azureLive.getState(); return !s.skydive.canRequestControl && !s.skydive.controlPrompt && !s.skydive.controlTarget && !s.task;`), true);
   await target(`await azureLive.saveSettings({windowsControl:"ask"});`);
   await capsule(`document.querySelector(".cap-btn").click();`);
@@ -218,13 +233,18 @@ try {
   await waitFor(target, `s.skydive.active && !s.skydive.paused`, "Capsule resumed");
   await run(`window.testChannel.send(JSON.stringify({type:"session.input_transcript.delta", delta:"请帮我输入密码", start_ms:2000, end_ms:2100}));`);
   await waitFor(target, `s.transcript.some(t => t.text.includes("请自行输入密码")) && !s.task`, "Reject a credential request before dispatch");
+  await waitFor(capsule, switchOff, "Switch available after resume");
+  await capsule.click(".desktop-switch");
+  await waitFor(capsule, switchOn, "Grant before changing share");
   await target(`document.querySelector('button[title="共享画面"]').click();`);
   await waitFor(target, `document.querySelector(".menu.up button")`, "Camera menu");
   await target(`document.querySelector(".menu.up button").click();`);
-  await waitFor(target, `s.share.kind === "camera" && s.skydive.paused`, "Pause on camera");
+  await waitFor(target, `s.share.kind === "camera" && s.skydive.paused && !s.skydive.controlTarget`, "Camera revokes control");
   assert.equal(await target(`return window.testCamera.readyState;`), "live");
   await target(`await azureLive.skydive("resume");`);
   await chooseDesktop();
+  await waitFor(capsule, switchOff, "New display capture needs a fresh grant");
+  console.log("PASS Desktop switch: default off, local click only, stale grant refused, Never, reset on source change");
   assert.equal(await target(`return window.testCamera.readyState;`), "ended");
   await capsule(`document.querySelector(".cap-btn.stop").click();`);
   await waitFor(target, `!s.skydive.active && s.share.kind === "none" && s.live.status === "idle"
@@ -237,7 +257,7 @@ try {
   renameSync(helper, `${helper}.release`);
   copyFileSync(path.resolve("build", "native", "alc-fixture.exe"), helper, constants.COPYFILE_EXCL);
   await run(`window.testPeer.close(); window.testChannel = null;`);
-  await target(`document.querySelector(".skydive-entry").click();`);
+  await target(`await azureLive.saveSettings({windowsControl:"advanced"}); document.querySelector(".skydive-entry").click();`);
   await chooseDesktop();
   await waitFor(run, `window.testChannel?.readyState === "open"`, "Fixture data channel");
   const speak = (delta, id, start) => run(`window.testChannel.send(JSON.stringify({type:"session.input_transcript.delta", delta:${JSON.stringify(delta)}, start_ms:${start}, end_ms:${start + 100}}));
@@ -284,6 +304,12 @@ try {
   await waitFor(target, `!document.querySelector(".control-target") && document.querySelector(".control-session:enabled")`, "Display scope selected");
   await target.click(".control-session");
   await waitFor(target, `s.skydive.controlTarget?.includes("屏幕控制") && !document.querySelector(".control-display")`, "Explicit display access");
+  await target(`await azureLive.saveSettings({windowsControl:"ask", skydiveActMode:"drive"});`);
+  await waitFor(capsule, switchOff, "Changing access settings revokes manual access");
+  await speak("点击预览", "switch-disabled", 5000);
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "switch-disabled" && r.content.includes("桌面控制"))`, "Off: point to the switch without opening the picker");
+  await capsule.click(".desktop-switch");
+  await waitFor(capsule, switchOn, "Automatic desktop access for the fixture");
   await speak("把草稿复制到主题", "transfer", 6000);
   await waitFor(capsule, `s.skydive.confirm?.text.includes("Fixture") && s.skydive.confirm.text.includes("Destination") &&
     s.skydive.confirm.text.includes("Quarterly review") && s.skydive.controlTarget.includes("Destination") &&
@@ -296,7 +322,7 @@ try {
   await waitFor(run, `window.testReplies.some(r => r.delegation_id === "outlook-version" && r.content.includes("新版 Outlook") && r.content.includes("经典版 Outlook"))`, "Ask for Outlook edition");
   // The fixture refuses every launch. Reaching this refusal proves the answer resumed the original app request.
   await speak("新版", "outlook-new", 8500);
-  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "outlook-new" && r.content.includes("不支持启动"))`, "Short Outlook edition answer");
+  await waitFor(run, `window.testReplies.some(r => r.delegation_id === "outlook-new" && r.content.includes("此应用不在可操作的窗口列表中"))`, "Short Outlook edition answer");
   await speak("Open the Data Sorted Enriched Excel file", "existing-workbook", 9000);
   await waitFor(run, `window.testReplies.some(r => r.delegation_id === "existing-workbook" && r.content.includes("已有的 Excel 工作簿"))`, "Specific workbook limitation");
   await speak("Open Edge and Excel side by side", "pair", 10000);
@@ -334,9 +360,22 @@ try {
     assert.ok(await target(`const s = await azureLive.getState(); return s.task?.status === "completed" && !s.history.length;`));
     console.log("PASS Native Codex App Server: scoped proposal, mismatch denied, multi-turn project, fresh local approval and original Live ID");
   }
-  await waitFor(capsule, `!document.querySelector(".capsule-approval.confirm") && document.querySelector(".control-action")?.textContent === "撤销授权"`, "Revoke display control button");
-  await capsule.click(".control-action");
-  await waitFor(target, `!s.skydive.controlTarget && s.live.status === "connected" && s.share.kind === "screen"`, "Revoke display permission");
+  await speak("把项目说明导出为 PDF", "export", 21000);
+  if (withCodex) {
+    await waitFor(capsule, `s.skydive.confirm?.text.includes("改用 Codex") && s.skydive.confirm.text.includes("把项目说明导出为 PDF")`, "Review Windows fallback");
+    await speak("对", "export-voice", 22000);
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "export-voice" && r.content.includes("悬浮栏"))`, "Spoken yes cannot approve the fallback");
+    assert.ok(await capsule(`const s = await azureLive.getState(); return !!s.skydive.confirm && s.task?.status === "completed" && !s.history.length;`));
+    await capsule.click(".capsule-approval.confirm .cap-pill.primary");
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "export" && r.content.includes("项目的文档工具"))`, "Approved fallback uses the original delegation", 45000);
+    assert.ok(await target(`const s = await azureLive.getState(); return s.task?.status === "completed" && s.task.request === "把项目说明导出为 PDF" && s.history.length === 1;`));
+  } else {
+    await waitFor(run, `window.testReplies.some(r => r.delegation_id === "export" && r.content.includes("未返回可执行的步骤"))`, "No fallback offer when Codex is unavailable");
+    assert.ok(await capsule(`const s = await azureLive.getState(); return !s.skydive.confirm && !s.task;`));
+  }
+  await waitFor(capsule, switchOn, "Session switch remains on");
+  await capsule.click(".desktop-switch");
+  await waitFor(capsule, `${switchOff} && s.live.status === "connected" && s.share.kind === "screen"`, "Revoke display permission");
   console.log("PASS Display opt-in, cross-window planner, local source/destination and exact text approval, verified transfer, revoke keeps video");
   await capsule(`document.querySelector(".cap-btn.stop").click();`);
   await waitFor(target, `!s.skydive.active && s.live.status === "idle"`, "Stop fixture call");

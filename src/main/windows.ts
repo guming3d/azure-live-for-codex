@@ -13,9 +13,8 @@ function isFile(file: string): boolean {
   }
 }
 
-/** Read only the Azure key, never a selected project's .env or the launcher's working directory. */
-export function windowsFileKey(appDir: string, keyEnv: string, env: NodeJS.ProcessEnv): string | null {
-  if (keyEnv !== "AZURE_OPENAI_API_KEY" || env[keyEnv]) return null;
+/** Never read a selected project's .env or the launcher's working directory. */
+export function windowsFileSettings(appDir: string): NodeJS.ProcessEnv {
   try {
     let file = join(appDir, ".env");
     // A local Forge build runs from <checkout>\out\<app>-win32-x64.
@@ -23,12 +22,15 @@ export function windowsFileKey(appDir: string, keyEnv: string, env: NodeJS.Proce
     if (!isFile(file) && basename(parent) === "out") {
       const root = dirname(parent);
       const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-      if (pkg.name !== "azure-live-for-codex") return null;
+      if (pkg.name !== "azure-live-for-codex") return {};
       file = join(root, ".env");
     }
-    return parseEnv(readFileSync(file, "utf8"))[keyEnv]?.trim() || null;
+    const data = parseEnv(readFileSync(file, "utf8"));
+    const allowed = ["AZURE_OPENAI_API_KEY", "AZURE_DECISION_ENDPOINT", "AZURE_DECISION_DEPLOYMENT",
+      "AZURE_DECISION_MIN_CONFIDENCE", "AZURE_DECISION_TIMEOUT_MS", "AZURE_DECISION_AUTH"];
+    return Object.fromEntries(allowed.filter(key => data[key]?.trim()).map(key => [key, data[key]!.trim()]));
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -46,9 +48,11 @@ export function findWindowsCli(name: string, override: string, envPath: string |
 }
 
 export function windowsSettings(settings: Settings): Settings {
+  const preview = settings.skydiveActMode === "guide" || settings.skydiveActMode === "dryRun";
   return {
     ...settings, allowComputerUse: false, skydiveDirectClick: false, maskPasswordApps: false, backend: "codex",
-    windowsControl: settings.windowsControl === "ask" ? "ask" : "never",
+    windowsControl: settings.windowsControl === "ask" ? (preview ? "advanced" : "ask") :
+      settings.windowsControl === "advanced" ? "advanced" : "never",
     skydiveShortcut: WINDOWS_SHORTCUTS.find((s) => s === settings.skydiveShortcut) ?? WINDOWS_SHORTCUTS[0],
     skydiveRealtimeModel: "",
     skydiveActMode: (["background", "drive", "dryRun", "guide"] as const).find((m) => m === settings.skydiveActMode) ?? "background",

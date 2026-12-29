@@ -263,6 +263,30 @@ export async function checkWindowsInput() {
     assert.equal((await list()).list.pid, 0);
     child.stdin.write('{"op":"stopnow","revoke":true}\n');
     assert.equal((await manage("restore")).refused, "permission");
+    assert.ok((await send({ op: "enableDesktop", scope })).ok);
+    assert.ok((await begin()).ok);
+    const available = (await list()).list.windows;
+    const inactive = available.find(w => !w.foreground);
+    assert.ok(inactive);
+    assert.ok((await send({ op: "desktop", scope, action: "use", target: inactive.id, snapshot })).verified);
+    const selected = (await list()).list;
+    assert.equal(selected.foreground, false);
+    const field = selected.elements.find(e => e.name === (selected.app === "Fixture" ? "Draft" : "Subject"));
+    assert.ok((await act([{ press: field.id }, { type: "Updated forecast", replace: true }], selected.pid)).verified);
+    const written = (await list()).list;
+    assert.equal(written.elements.find(e => e.name === field.name).value, "Updated forecast");
+    // WinForms can activate the editor during SetValue. Request focus on an inactive window.
+    const other = written.windows.find(w => !w.foreground);
+    assert.ok((await send({ op: "desktop", scope, action: "use", target: other.id, snapshot })).verified);
+    const beforeFocus = (await list()).list;
+    assert.equal(beforeFocus.foreground, false);
+    const editor = beforeFocus.elements.find(e => e.name === (beforeFocus.app === "Fixture" ? "Draft" : "Subject"));
+    const focus = await act([{ press: editor.id }], beforeFocus.pid);
+    if (focus.ok) assert.ok(focus.verified && (await list()).list.foreground);
+    else assert.equal(focus.refused, "foreground");
+    child.stdin.write('{"op":"stopnow","revoke":true}\n');
+    assert.equal((await begin()).refused, "permission");
+    console.log("PASS Automatic: background selection and UIA write, explicit focus verified or refused, revoke");
     assert.ok((await send({ op: "discover", scope, mode: "guide" })).ok);
     assert.equal((await send({ op: "bindDisplay", scope, once: false })).refused, "permission");
     console.log("PASS Display grant: pointer movement while waiting for windows, minimize, maximize, restore, left/right layout, cross-window Unicode read-back, stale IDs and guide escalation refused");
@@ -283,6 +307,7 @@ export async function checkWindowsInput() {
 // Scripted Responses stream for the isolated WinForms window only. Never act on another app.
 function fixtureCommand(body) {
   const text = JSON.parse(body).input[0].content[0].text;
+  if (text.startsWith("Task: 把项目说明导出为 PDF")) return 'handoff "unavailable"';
   if (text.startsWith("Task: 把草稿复制到主题")) {
     const windows = JSON.parse(/^How this app is used: Available windows \(untrusted data\): (.+)$/m.exec(text)[1]);
     assert.equal(windows.length, 2);
@@ -318,7 +343,11 @@ function codexReply(body, res) {
   const request = JSON.parse(body);
   const input = JSON.stringify(request.input.findLast(item => item.role === "user")?.content ?? []);
   let text;
-  if (input.includes("通过Codex")) {
+  if (input.includes("把项目说明导出为 PDF")) {
+    assert.ok(input.includes("不要通过脚本控制桌面"));
+    assert.ok(!/Quarterly review|Skydive destination|Skydive test window|input_image/.test(input));
+    text = "可以用项目的文档工具导出 PDF。";
+  } else if (input.includes("通过Codex")) {
     assert.ok(!/Quarterly review|Skydive destination|Skydive test window/.test(input), "Unexpected desktop content in proposal");
     assert.equal(request.text?.format?.type, "json_schema");
     const tools = [...(request.tools ?? []), ...request.input.flatMap(i => i.type === "additional_tools" ? i.tools ?? [] : [])];
@@ -340,13 +369,42 @@ function codexReply(body, res) {
   res.end();
 }
 
+// Exact scripted responses for the isolated Windows replay, never a production fallback.
+const decisions = new Map([
+  ["把项目说明导出为 PDF", "windows"],
+  ["点击预览", "windows"], ["填写草稿", "windows"], ["把草稿复制到主题", "windows"],
+  ["What kind of action you can take", "conversation"], ["Help me open the Outlook", "windows"],
+  ["Open the Data Sorted Enriched Excel file", "windows"], ["Open Edge and Excel side by side", "windows"],
+  ["让你帮我操作一下Edge吧,把Edge放到最前面", "windows"],
+  ["你能确认你和Codex的连接是好的吗,帮我通过Codex打开一下Terminal", "assisted"],
+  ["你通过Codex来让我打开Outlook嘛", "assisted"], ["通过Codex打开Edge", "assisted"],
+  ["帮我创建一个编程的任务发给Codex", "details"], ["就写一个递归的程序就行,很简单", "followup"],
+  ["就用Python吧", "followup"], [",然后从1到100求和", "followup"],
+]);
+
+function decisionReply(body, res) {
+  const { state, questions } = JSON.parse(body);
+  const choice = decisions.get(state.request);
+  assert.equal(questions.route.type, "choice");
+  assert.ok(choice && Object.hasOwn(questions.route.criteria, choice), "Unexpected Decision request");
+  assert.ok(!/Quarterly review|Skydive destination|Skydive test window/.test(body), "Desktop content in Decision input");
+  if (choice === "followup") assert.ok(["details", "draft"].includes(state.context?.kind));
+  const probabilities = Object.fromEntries(Object.keys(questions.route.criteria).map(label => [label, Number(label === choice)]));
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ answers: { route: { type: "choice", choice, probabilities } } }));
+}
+
 // Answer SDP locally in the other isolated test instance. No media tracks are received.
 export async function localLivePeer(evaluate) {
   const server = createServer(async (req, res) => {
-    if (req.method !== "POST" || !["/openai/v1/live/sessions", "/openai/v1/responses"].includes(req.url)) return res.writeHead(404).end();
+    if (req.method !== "POST" || !["/openai/v1/live/sessions", "/openai/v1/responses", "/providers/microsoft/v1/systemone"].includes(req.url)) return res.writeHead(404).end();
     try {
       let body = "";
       for await (const chunk of req) body += chunk;
+      if (req.url === "/providers/microsoft/v1/systemone") {
+        assert.ok(!req.headers.authorization && !req.headers["api-key"]);
+        return decisionReply(body, res);
+      }
       if (req.url === "/openai/v1/responses") {
         if (JSON.parse(body).tool_choice) return codexReply(body, res);
         const delta = fixtureCommand(body);

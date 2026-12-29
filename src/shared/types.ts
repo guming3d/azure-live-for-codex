@@ -25,8 +25,8 @@ export interface Settings {
   codexPath: string;
   /** Let Codex operate desktop apps (computer use via its own tools), still behind approvals. */
   allowComputerUse: boolean;
-  /** Windows control is separate from Codex. No grant is persisted. */
-  windowsControl: "ask" | "never";
+  /** "ask" uses the local desktop switch; "advanced" asks for scope and duration. No grant is persisted. */
+  windowsControl: "ask" | "advanced" | "never";
   /** Codex model for Skydive's executor thread; empty = same as codexModel. */
   skydiveModel: string;
   /** Reasoning effort for Skydive's executor turns (clamped to what the model supports). */
@@ -168,6 +168,7 @@ export interface TranscriptEntry {
   text: string;
   startMs: number;
   endMs: number;
+  sessionStart?: boolean;
   /** Set on the placeholder entry that marks where a Codex task started in the conversation. */
   taskId?: string;
 }
@@ -245,6 +246,7 @@ export interface SkydiveState {
   active: boolean;
   controlPrompt?: ControlPrompt;
   controlTarget?: string;
+  controlEpoch?: number;
   canRequestControl?: boolean;
   paused?: boolean;
   shortcutUnavailable?: boolean;
@@ -341,7 +343,7 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "activate" | "control" | "revoke" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  skydive(cmd: "start" | "activate" | "control" | "enableDesktop" | "revoke" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
   decideControl(decision: ControlDecision): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;

@@ -39,7 +39,8 @@ static partial class Desktop
     static bool SameWindow(Target a, Target b)
     {
         return a != null && b != null && a.Handle == b.Handle && a.Pid == b.Pid &&
-            a.Started == b.Started && a.App == b.App && a.Title == b.Title;
+            a.Started == b.Started && a.ContentPid == b.ContentPid && a.ContentStarted == b.ContentStarted &&
+            a.App == b.App && a.Title == b.Title;
     }
 
     static bool ScopeValid() { return desktop && bound == null ? !stopped && !revoked : Current(false); }
@@ -167,13 +168,18 @@ static partial class Desktop
         }
     }
 
+    static bool BringForward(Target t)
+    {
+        if (GetForegroundWindow() == t.Handle) return true;
+        if (!Matches(t) || !ScopeValid() || !CanAct()) return false;
+        SetForegroundWindow(t.Handle);
+        return AwaitState(() => GetForegroundWindow() == t.Handle);
+    }
+
     static object UseWindow(Target t, bool front, bool windowOnly = false)
     {
         if (t.Minimized || !Matches(t) || !ScopeValid() || !CanAct()) return Fail("changed");
-        if (front && GetForegroundWindow() != t.Handle) {
-            SetForegroundWindow(t.Handle);
-            if (!AwaitState(() => GetForegroundWindow() == t.Handle)) return Fail("foreground");
-        }
+        if (front && !BringForward(t)) return Fail("foreground");
         if (!Matches(t) || !ScopeValid() || !CanAct()) return Fail("changed");
         if (windowOnly || IsOutlook(t.App))
             return !front || GetForegroundWindow() == t.Handle ? (object)new { ok = true, verified = true } : Fail("foreground");
@@ -232,6 +238,10 @@ static partial class Desktop
     static string[] OutlookEditions() { return new[] { NewOutlook, ClassicOutlook }; }
 #else
     const string OutlookFamily = "Microsoft.OutlookForWindows_8wekyb3d8bbwe";
+    const string CalculatorFamily = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr arg);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref uint size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     static extern int GetPackagesByPackageFamily(string family, ref uint count, IntPtr names, ref uint size, IntPtr buffer);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
@@ -260,17 +270,22 @@ static partial class Desktop
         return editions.ToArray();
     }
 
-    static bool OutlookProcess(Process p, string name)
+    static bool HasPackage(int id, string expected)
     {
-        if (name == ClassicOutlook)
-            return String.Equals(p.MainModule.FileName, ClassicPath(), StringComparison.OrdinalIgnoreCase);
-        var process = OpenProcess(0x1000, false, p.Id);
+        var process = OpenProcess(0x1000, false, id);
         if (process == IntPtr.Zero) return false;
         try {
             uint size = 128;
             var family = new StringBuilder((int)size);
-            return GetPackageFamilyName(process, ref size, family) == 0 && family.ToString() == OutlookFamily;
+            return GetPackageFamilyName(process, ref size, family) == 0 && family.ToString() == expected;
         } finally { CloseHandle(process); }
+    }
+
+    static bool OutlookProcess(Process p, string name)
+    {
+        return name == ClassicOutlook
+            ? String.Equals(p.MainModule.FileName, ClassicPath(), StringComparison.OrdinalIgnoreCase)
+            : HasPackage(p.Id, OutlookFamily);
     }
 
     static bool ActivateNewOutlook()
@@ -289,6 +304,38 @@ static partial class Desktop
         return cls.ToString();
     }
 
+    // Filter before constructing Process objects: launch verification scans many unrelated windows.
+    static string WindowApp(IntPtr w, int id, out int contentPid)
+    {
+        contentPid = 0;
+        var process = OpenProcess(0x1000, false, id);
+        if (process == IntPtr.Zero) return null;
+        var file = new StringBuilder(1024);
+        uint length = (uint)file.Capacity;
+        try {
+            if (!QueryFullProcessImageName(process, 0, file, ref length)) return null;
+        } finally { CloseHandle(process); }
+        string name;
+        if (Apps.TryGetValue(Path.GetFileNameWithoutExtension(file.ToString()), out name)) return name;
+
+        // A UWP frame is not itself an allowed app. Verify the hosted Calculator package, not the title.
+        if (!String.Equals(file.ToString(), Path.Combine(Environment.SystemDirectory, "ApplicationFrameHost.exe"),
+            StringComparison.OrdinalIgnoreCase) || WindowClass(w) != "ApplicationFrameWindow") return null;
+        int childPid = 0;
+        EnumChildWindows(w, (child, unused) => {
+            if (WindowClass(child) != "Windows.UI.Core.CoreWindow") return true;
+            int next = Pid(child);
+            if (next == owner || (childPid != 0 && childPid != next) || !HasPackage(next, CalculatorFamily)) {
+                childPid = 0;
+                return false;
+            }
+            childPid = next;
+            return true;
+        }, IntPtr.Zero);
+        contentPid = childPid;
+        return childPid == 0 ? null : "Calculator";
+    }
+
     // Never ask a single-instance app to activate an existing, out-of-scope window.
     static bool AlreadyOpen(string name)
     {
@@ -296,11 +343,9 @@ static partial class Desktop
         EnumWindows((w, unused) => {
             if (!IsWindowVisible(w) || GetWindow(w, 4) != IntPtr.Zero) return true;
             try {
-                using (var p = Process.GetProcessById(Pid(w))) {
-                    string appName;
-                    found = Apps.TryGetValue(p.ProcessName, out appName) && appName == name &&
-                        (name != "File Explorer" || WindowClass(w) == "CabinetWClass");
-                }
+                int contentPid;
+                found = WindowApp(w, Pid(w), out contentPid) == name &&
+                    (name != "File Explorer" || WindowClass(w) == "CabinetWClass");
             } catch (Exception) { /* window closed */ }
             return !found;
         }, IntPtr.Zero);

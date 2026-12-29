@@ -3,6 +3,7 @@ import { WINDOWS_LAUNCH, type ControlDecision, type ControlPrompt, type ControlT
 import { tr } from "../../shared/i18n";
 import { modeRules } from "./gate";
 import { refusalCode, windowsMessage } from "./windowsFeedback";
+import type { DecisionRoute } from "./windowsDecision";
 
 export interface Capture {
   session: string;
@@ -12,9 +13,9 @@ export interface Capture {
 }
 export interface ControlScope {
   capture: Capture;
-  mode: SkydiveActMode;
+  mode: SkydiveActMode | "auto";
 }
-interface Request { text: string; delegationId: string | null }
+interface Request { text: string; delegationId: string | null; route?: DecisionRoute }
 interface Grant extends ControlScope {
   id: string;
   target: ControlTarget | null;
@@ -58,6 +59,7 @@ export class WindowsControl {
     const grant = this.granted;
     if (!grant) return;
     if (grant.target) return `${grant.target.app} · ${grant.target.title}`;
+    if (grant.mode === "auto") return [grant.activeApp, grant.capture.label].filter(Boolean).join(" · ");
     return [grant.activeApp, tr("屏幕控制", "Display control"), grant.capture.label].filter(Boolean).join(" · ");
   }
   get waiting() { return this.asking; }
@@ -85,9 +87,23 @@ export class WindowsControl {
     this.deps.changed();
   }
 
+  async enableDesktop(epoch: number) {
+    const scope = this.deps.scope();
+    if (epoch !== this.generation || scope?.mode !== "auto" || this.granted || this.asking) return;
+    const id = randomUUID();
+    const binding = ++this.generation;
+    this.asking = true;
+    this.deps.changed();
+    // The local switch grants this capture only, never a command spoken before the click.
+    const result = await this.deps.send({ op: "enableDesktop", scope: id }).catch(() => ({ ok: false }));
+    if (!this.valid(scope, binding)) return;
+    if (!result.ok) return this.deps.revoke("provider");
+    return this.grantAccess(scope, id, null, false);
+  }
+
   async ask(request: Request, manual = false, notice?: string) {
     const current = this.deps.scope();
-    if (!current || this.granted || this.asking || (!manual && !this.canAsk)) return;
+    if (!current || current.mode === "auto" || this.granted || this.asking || (!manual && !this.canAsk)) return;
     const scope = { ...current };
     this.asking = true;
     const epoch = ++this.generation;
@@ -101,7 +117,7 @@ export class WindowsControl {
     this.deps.log("windows.discovery", { mode: scope.mode, count: targets.length, reason, ms: Date.now() - started });
     if (!result.ok) return this.deps.revoke(reason);
     const expiresAt = Date.now() + 30_000;
-    const prompt = { id, expiresAt, display: scope.capture.label, mode: scope.mode, request: request.text, targets,
+    const prompt = { id, expiresAt, display: scope.capture.label, mode: current.mode, request: request.text, targets,
       notice: notice ?? (reason !== "ok" ? discoveryNotice(reason) : undefined) };
     this.pending = { scope, prompt, request };
     this.timer = setTimeout(() => {
@@ -149,12 +165,17 @@ export class WindowsControl {
       this.deps.revoke(r.ok ? "expired" : "changed");
       return;
     }
-    this.granted = { ...scope, target: target ?? null, id: prompt.id, once };
+    this.grantAccess(scope, prompt.id, target ?? null, once);
+    return request;
+  }
+
+  private grantAccess(scope: ControlScope, id: string, target: ControlTarget | null, once: boolean) {
+    this.granted = { ...scope, target, id, once };
     this.generation++;
     this.asking = false;
     this.manualOnly = false;
-    this.deps.log("windows.permission", { mode: scope.mode, desktop, once, allowed: true });
+    this.deps.log("windows.permission", { mode: scope.mode, desktop: !target, once, allowed: true });
     this.deps.changed();
-    return request;
+    return this.granted;
   }
 }

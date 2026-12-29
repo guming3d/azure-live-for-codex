@@ -67,7 +67,10 @@ export function Capsule() {
   }, [s !== null]);
   if (!s) return null;
   const sky = s.skydive;
-  const lastLive = [...s.transcript].reverse().find((t) => t.role === "assistant")?.text.trim();
+  const desktopSwitch = api.capabilities.windows && s.settings.windowsControl !== "advanced";
+  const enabled = !!sky.controlTarget;
+  const latest = [...s.transcript].reverse().find((t) => t.role === "assistant" || t.sessionStart);
+  const lastLive = latest?.role === "assistant" ? latest.text.trim() : undefined;
   const confirm = sky.confirm;
   // A pending confirmation wins: the user must see that the app is waiting for them, not that it is busy.
   const line = confirm ? tr("等你确认", "Waiting for you to confirm") : sky.paused || sky.phase === "acting" || sky.phase === "starting" || sky.phase === "blocked" || sky.phase === "error" ? sky.message : (lastLive ?? sky.message);
@@ -84,10 +87,23 @@ export function Capsule() {
         {s.share.kind !== "none" && (
           <span className="cap-tag" title={tr("正在发给 Azure 上的 GPT-Live（设置里有完整说明）", "Being sent to GPT-Live on Azure (details in Settings)")}>{s.share.kind === "camera" ? tr("摄像头", "Camera") : tr("屏幕", "Screen")} → Azure</span>
         )}
-        <span className="cap-tag mode" title={tr("操作方式（在设置里改）", "Act mode (change it in Settings)")}>{({ background: tr("后台", "Background"), drive: tr("前台", "Foreground"), dryRun: tr("演练", "Rehearse"), guide: tr("引导", "Guide") })[s.settings.skydiveActMode ?? "background"]}</span>
+        {desktopSwitch ? (
+          <button className="desktop-switch" role="switch" aria-checked={enabled}
+            disabled={!enabled && (!sky.canRequestControl || sky.paused)}
+            title={s.settings.windowsControl === "never" ? tr("已在 Skydive 高级设置中禁用", "Disabled in Skydive advanced settings")
+              : enabled ? tr("关闭桌面控制，保留语音和共享", "Stop desktop control without ending voice or sharing")
+              : tr("本次通话中允许跨应用操作共享屏幕。输入和敏感操作仍需确认。", "Allow control across apps on this display for this call. Typing and sensitive actions still need confirmation.")}
+            onClick={e => {
+              if (enabled) void api.skydive("revoke");
+              else if (e.isTrusted) void api.skydive("enableDesktop", String(sky.controlEpoch));
+            }}>
+            {tr("桌面控制", "Desktop control")}
+            <span aria-hidden="true" className={`switch${enabled ? " on" : ""}`}><span /></span>
+          </button>
+        ) : <span className="cap-tag mode" title={tr("操作方式（在设置里改）", "Act mode (change it in Settings)")}>{({ background: tr("后台", "Background"), drive: tr("前台", "Foreground"), dryRun: tr("演练", "Rehearse"), guide: tr("引导", "Guide") })[s.settings.skydiveActMode ?? "background"]}</span>}
         {api.capabilities.windows && <button className="cap-btn" style={{ width: "auto", paddingInline: 6 }} onClick={() => void api.skydive(sky.paused ? "resume" : "pause")}>{sky.paused ? tr("继续", "Resume") : tr("暂停", "Pause")}</button>}
-        {sky.controlTarget && <button className="cap-btn control-action" onClick={() => void api.skydive("revoke")}>{tr("撤销授权", "Revoke control")}</button>}
-        {!sky.controlTarget && sky.canRequestControl && !sky.paused && <button className="cap-btn control-action" onClick={() => void api.skydive("control")}>{tr("授权操作", "Allow control")}</button>}
+        {!desktopSwitch && sky.controlTarget && <button className="cap-btn control-action" onClick={() => void api.skydive("revoke")}>{tr("撤销授权", "Revoke control")}</button>}
+        {!desktopSwitch && !sky.controlTarget && sky.canRequestControl && !sky.paused && <button className="cap-btn control-action" onClick={() => void api.skydive("control")}>{tr("授权操作", "Allow control")}</button>}
         <button className="cap-btn" title={tr("麦克风", "Microphone")} onClick={() => void api.skydive("toggleMic")}><Icon name="mic" size={16} /></button>
         <button className="cap-btn" title={tr("打开主窗口", "Open the main window")} onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
         <button className="cap-btn stop" title={api.capabilities.windows ? tr("停止 Skydive（连按两次 Esc）", "Stop Skydive (press Esc twice)") : tr(`停止 Skydive（${s.settings.skydiveShortcut} 或 Esc）`, `Stop Skydive (${s.settings.skydiveShortcut} or Esc)`)} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>

@@ -217,12 +217,6 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     skydive: (
       <>
         <Section title={tr("开始和停止", "Start and stop")}>
-          {windows && <Row title={tr("电脑控制", "Computer control")} desc={tr("共享屏幕不会授权操作。每次通话都要单独授权，可选择一个窗口或整个共享屏幕。", "Sharing never grants control. Approve one window or the shared display separately for each call.")}>
-            <select className="sselect" value={st.windowsControl} onChange={(e) => save({ windowsControl: e.target.value === "ask" ? "ask" : "never" })}>
-              <option value="ask">{tr("操作前询问", "Ask before controlling")}</option>
-              <option value="never">{tr("从不允许", "Never")}</option>
-            </select>
-          </Row>}
           <Row title={tr("快捷键", "Shortcut")} desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? tr("：", ": ") + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}${tr("。开始或停止 Skydive；胶囊上的停止键也可以", ". Starts or stops Skydive; the stop button on the capsule works too")}`}>
             <select className="sselect" value={st.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
               {SHORTCUTS.map((x) => <option key={x.id} value={x.id}>{shortcutSymbols(x.id, windows)}</option>)}
@@ -230,15 +224,29 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
           {s.skydive.shortcutUnavailable && <p className="hint">{tr("快捷键已被占用，请换一个，或使用侧栏按钮。", "Shortcut unavailable. Choose another or use the sidebar button.")}</p>}
         </Section>
-        <Section title={tr("操作方式", "Act mode")}>
-          <Row title={tr("操作方式", "Act mode")} desc={windows && st.skydiveActMode === "background" ? tr("优先使用 Windows UI Automation，不移动鼠标。打开应用时窗口可能出现在前台。", "Use Windows UI Automation without moving the pointer. Opening an app may bring its window forward.") : windows && st.skydiveActMode === "drive" ? tr("只向前台目标窗口发送按键。移动鼠标可暂停操作。", "Send keys only to the foreground target. Move the pointer to pause.") : modeDesc(st.skydiveActMode ?? "background")}>
+        <Section title={windows ? tr("高级", "Advanced") : tr("操作方式", "Act mode")}>
+          {windows && <Row title={tr("桌面控制", "Desktop control")} desc={st.windowsControl === "ask"
+            ? tr("每次通话默认关闭。在悬浮栏开启后，可跨应用操作共享屏幕，仅在需要时切到前台。", "Off at the start of each call. Use the floating switch to control apps on the shared display, bringing them forward only when needed.")
+            : st.windowsControl === "advanced"
+              ? tr("每次手动选择一个窗口或整个共享屏幕，并指定授权时长。", "Choose one window or the shared display and how long to allow access.")
+              : tr("只共享画面，不允许操作电脑。", "Share the screen without allowing control.")}>
+            <select className="sselect" aria-label={tr("桌面控制", "Desktop control")} value={st.windowsControl} onChange={e => {
+              const windowsControl = e.target.value as Settings["windowsControl"];
+              save(windowsControl === "ask" ? { windowsControl, skydiveActMode: "background" } : { windowsControl });
+            }}>
+              <option value="ask">{tr("悬浮栏开关（默认）", "Floating switch (default)")}</option>
+              <option value="advanced">{tr("手动选择授权范围", "Choose scope manually")}</option>
+              <option value="never">{tr("从不允许", "Never")}</option>
+            </select>
+          </Row>}
+          {(!windows || st.windowsControl === "advanced") && <Row title={tr("操作方式", "Act mode")} desc={windows && st.skydiveActMode === "background" ? tr("优先使用 Windows UI Automation，不移动鼠标。打开应用时窗口可能出现在前台。", "Use Windows UI Automation without moving the pointer. Opening an app may bring its window forward.") : windows && st.skydiveActMode === "drive" ? tr("只向前台目标窗口发送按键。移动鼠标可暂停操作。", "Send keys only to the foreground target. Move the pointer to pause.") : modeDesc(st.skydiveActMode ?? "background")}>
             <select className="sselect" value={st.skydiveActMode ?? "background"} onChange={(e) => save({ skydiveActMode: e.target.value as Settings["skydiveActMode"] })}>
               <option value="background">{tr("后台（默认）", "Background (default)")}</option>
               <option value="drive">{tr("前台", "Foreground")}</option>
               <option value="dryRun">{tr("演练", "Rehearse")}</option>
               <option value="guide">{tr("引导", "Guide")}</option>
             </select>
-          </Row>
+          </Row>}
           {windows ? <Row title={tr("规划模型", "Planner deployment")} desc={tr("用于理解指令和选择 Windows 控件的 Azure 部署", "Azure deployment for interpreting requests and selecting Windows controls")}>
             <input className="sinput" disabled={s.skydive.active} value={st.skydivePlannerModel} onChange={(e) => save({ skydivePlannerModel: e.target.value.trim() })} />
           </Row> : <>
@@ -298,7 +306,9 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     safety: (
       <>
         <Section title={tr("由应用把关", "Guarded by the app")}>
-          <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={tr("发送、删除、付款、提交、退出、关闭等，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行", "Send, delete, pay, submit, quit, close and the like wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically")} />
+          <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={windows
+            ? tr("输入文字、使用快捷键、打开设置页面和敏感操作都需要在悬浮栏点击“执行”。语音不能确认。", "Typing, shortcuts, opening Settings pages and sensitive actions require a click on Run on the floating bar. Voice cannot approve them.")
+            : tr("发送、删除、付款、提交、退出、关闭等，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行", "Send, delete, pay, submit, quit, close and the like wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically")} />
           <Row title={tr("密码", "Passwords")} desc={tr("从不替你输入密码；密码框不读取内容，也不往里输入", "Never types a password for you; password fields are never read or typed into")} />
           <Row title={tr("急停", "Emergency stop")} desc={windows ? tr("一秒内连按两次 Esc，停止 Skydive、共享和语音。已完成的操作不会撤销。", "Press Esc twice in one second to stop Skydive, sharing and voice. Completed actions are not undone.") : tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; Skydive stays on")} />
         </Section>

@@ -439,6 +439,9 @@ export function App() {
           {api.capabilities.windows && picker.kind === "screen" && <p className="hint">{picker.skydive
             ? tr("选择后接通语音，并向 Azure 共享整个屏幕。请先隐藏敏感信息。共享不代表授权操作电脑。连按两次 Esc 停止。", "Start voice and share the entire display with Azure. Hide sensitive content first. Sharing does not grant control. Press Esc twice to stop.")
             : tr("整个屏幕将共享给 Azure，请先隐藏敏感信息。", "The whole display will be shared with Azure. Hide sensitive content first.")}</p>}
+          {api.capabilities.windows && picker.skydive && s.settings.windowsControl === "ask" && <p className="hint">
+            {tr("在悬浮栏开启“桌面控制”后，Skydive 可在本次通话中跨应用操作所选屏幕。Azure 规划模型会收到可操作窗口的标题、目标窗口的控件、可见文字和应用备注。", "Turn on Desktop control on the floating bar to work across apps on this display for this call. The Azure planner receives eligible window titles and the controls, visible text and notes of target windows.")}
+          </p>}
           {picker.sources.length === 0 && <p className="hint">{api.capabilities.windows
             ? tr("没有可共享的屏幕或窗口，请检查后重试。", "No screens or windows available. Check the source and try again.")
             : tr(`没有可共享的${picker.kind === "window" ? "窗口" : "屏幕"}。首次使用请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用，然后重启应用。`, `No ${picker.kind === "window" ? "window" : "screen"} to share. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording, then restart the app.`)}</p>}

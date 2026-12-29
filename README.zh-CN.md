@@ -125,19 +125,24 @@ Skydive 的核心是一个**规划循环**（`src/main/planner`）：
 1. 安装 Node.js 24 和原生 [Codex CLI](https://developers.openai.com/codex/windows/)。把 `codex.exe` 所在目录加入 `PATH`，或在应用设置中填写完整路径。在 `%USERPROFILE%\.codex\config.toml`（或 `CODEX_HOME` 下的 `config.toml`）中配置 Azure provider，确保同一资源上有可用的 GPT-Live 部署。按 `env_key` 指定的名称设置 Windows 用户环境变量。如果未设置 `AZURE_OPENAI_API_KEY`，应用也会读取解压后与 `.exe` 同目录的 `.env` 文件；本地构建可直接使用仓库根目录的 `.env`。请勿分享此文件。
 2. 在仓库根目录用 PowerShell 或 Git Bash 依次运行 `npm ci` 和 `npm run make:win`。完整解压 `out\make\zip\win32\x64` 下的 ZIP，再打开 `Azure Live for Codex.exe`。预览版尚未签名。
 3. 选择项目后，直接输入任务交给 Codex，或开始语音通话，点 **+** 共享窗口、摄像头或整个屏幕。仅共享画面不会开启桌面操作。
-4. 使用 **Skydive** 时，在同一 Azure 资源上配置规划模型部署（默认 `gpt-6.1-terra`）。点击左下角的 **Skydive** 或按 **Ctrl+Alt+Space**，选择屏幕后会接通语音并共享整个屏幕。Windows 版不会自动遮挡敏感信息，请先隐藏不想共享的内容。
+4. 使用 **Skydive** 前，先配置规划模型（默认 `gpt-6.1-terra`）和 [Microsoft Decision](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)（默认部署名 `Decision-1.1`）。Decision 默认使用 Microsoft Entra ID，可通过 `az login` 在本机登录。点击 **Skydive** 或按 **Ctrl+Alt+Space**，选择屏幕后会接通语音并共享整个屏幕。Windows 版不会自动遮挡敏感信息，请先隐藏不想共享的内容。
+5. **桌面控制**默认关闭。在悬浮栏打开开关，再说出指令。Skydive 就能在本次通话中跨应用操作所选屏幕。若只想授权一个窗口或一条指令，请在**设置 → Skydive → 高级 → 桌面控制**中选**手动选择授权范围**。选**从不允许**可禁用桌面控制。
 
-5. **共享屏幕不代表授权操作电脑。** 发出操作指令或点悬浮栏上的**授权操作**。可以保持**仅共享**，也可以选**控制一个窗口**或**控制此屏幕**。选**仅允许一次**只执行当前指令，选**本次会话内允许**则在本次通话中有效。若不希望收到授权请求，在**设置 → Skydive → 电脑控制**中选**从不允许**。
+Decision 判断是交给 Codex、操作 Windows，还是直接对话。每次判断都需额外调用一次模型，只发送你说的话或输入的文字，追问时会附上简短的任务上下文。Skydive 不会向 Decision 发送截图或窗口内容。判断结果的概率低于 70% 时，Skydive 会请你补充说明。Decision 不可用时，不执行操作。
 
-选**控制此屏幕**后，可以试试“把 Edge 放在左边，Excel 放在右边”。Skydive 可以启动受支持的应用，切换、最小化、最大化和还原窗口，打开“开始”菜单，也可以跨应用操作。打开“显示”“声音”或“蓝牙和设备”设置页面前需要点**执行**，不会修改设置。跨应用复制时，请先核对来源、目标和内容，再点**执行**。输入文字、使用快捷键和敏感操作也需要点击确认，不能用语音授权。
+Decision 默认使用 Codex provider 的 Foundry 地址。如需更改，可在 `.env` 或 Windows 用户环境变量中设置 `AZURE_DECISION_ENDPOINT`（如 `https://your-resource.services.ai.azure.com/providers/microsoft`）和 `AZURE_DECISION_DEPLOYMENT`。还可设置 `AZURE_DECISION_MIN_CONFIDENCE`（默认 `0.7`）、`AZURE_DECISION_TIMEOUT_MS`（默认 `15000`），或用 `AZURE_DECISION_AUTH=api-key` 复用 provider 的密钥（仅限同一主机）。
+
+可以试试“把 Edge 放在左边，Excel 放在右边”。Skydive 可以启动受支持的应用，切换、最小化、最大化和还原窗口，打开“开始”菜单，也可以跨应用操作。打开“显示”“声音”或“蓝牙和设备”设置页面前需要点**执行**，不会修改设置。跨应用复制时，请先核对来源、目标和内容，再点**执行**。输入文字、使用快捷键和敏感操作也需要点击确认，不能用语音授权。
 
 说“打开 Outlook”后，如果 Skydive 提示选择版本，直接回答“新版”或“经典版”即可。桌面助手只能打开或切换到 Outlook，不会读取窗口标题、查看邮件或发送邮件。共享屏幕上显示的内容，GPT-Live 仍然可以看到。
 
-说“帮我创建一个编程任务发给 Codex”，再分几句说明要求。核对悬浮栏中的完整任务后，点击**执行**。口头说“对”不会提交任务。授权控制屏幕后，说“通过 Codex 切换到 Edge”，Codex 会以只读方式给出操作建议。只有建议与原始要求一致时，Windows 桌面助手才会执行。不支持操作终端或自由移动鼠标。
+直接说“分析一下会话日志”或“用 Rust 写个保存截图的程序”，不用特意提 Codex。可以分几句补充要求，核对悬浮栏中的完整任务后，点击**执行**。口头说“对”不会提交任务。授权控制屏幕后，说“通过 Codex 切换到 Edge”，Codex 会以只读方式给出操作建议。只有建议与原始要求一致时，Windows 桌面助手才会执行。不支持操作终端或自由移动鼠标。
 
-**暂停**会取消当前指令。助手输入时移动鼠标会暂停操作，等待窗口出现时移动鼠标则不会。暂停后，请点**继续**，再重复指令。**撤销授权**不会中断通话或共享。切换共享来源后，原授权失效。点**停止**或在一秒内**连按两次 Esc**，即可停止 Skydive、共享和语音。
+如果 Windows **还没尝试任何操作**就找不到可用窗口、控件或执行步骤，悬浮栏会提示是否改用 Codex。核对原因和原始请求后，点击**执行**。Codex 只能在现有项目权限内处理任务，或给出手动操作步骤，不会收到截图或窗口内容。如果 Windows 已经选择过窗口或尝试过操作，或者你拒绝授权或取消了任务，就不会再提示改用 Codex。
 
-Windows 版通过 UI Automation 操作控件。前台模式还允许在焦点所在的目标窗口使用限定的按键。规划模型会收到目标窗口的控件、可见文字和应用备注；控制整个屏幕时，还会收到可操作窗口的标题。规划模型不接收桌面截图，不能按任意坐标点击，也不能操作管理员窗口或密码框。Office 专用操作需要桌面版 Excel 或 Word，只新建文档，不自动保存。
+**暂停**会取消当前指令。助手输入时移动鼠标会暂停操作，等待窗口出现时移动鼠标则不会。暂停后，请点**继续**，再重复指令。关闭**桌面控制**不会中断通话或共享。切换共享来源后，原授权失效。点**停止**或在一秒内**连按两次 Esc**，即可停止 Skydive、共享和语音。
+
+Skydive 优先通过 Windows UI Automation 操作控件，切换窗口或需要键盘输入时才请求将窗口切到前台。应用本身也可能切到前台。规划模型会收到目标窗口的控件、可见文字和应用备注；控制整个屏幕时，还会收到可操作窗口的标题。规划模型不接收桌面截图，不能按任意坐标点击，也不能操作管理员窗口或密码框。Office 专用操作需要桌面版 Excel 或 Word，只新建文档，不自动保存。
 
 运行 `npm run test:win` 可在本机验证 ZIP、WebRTC 通话和测试窗口，不调用 Azure。加上 `-- --with-codex` 可使用本地模拟的模型响应验证原生 Codex App Server。
 

@@ -1,0 +1,5 @@
+{
+  "deployment": "Decision-1.1",
+  "minConfidence": 0.7,
+  "timeoutMs": 15000
+}

@@ -2,6 +2,10 @@ import { tr } from "../../shared/i18n";
 
 // Only these app-authored notices may cross the Live boundary. Never relay a native error or planner text.
 const notices = {
+  controlOff: ["当前仅共享画面。请在悬浮栏开启“桌面控制”，再重复指令。", "Sharing only. Turn on Desktop control on the floating bar, then repeat your request."],
+  clarify: ["请说清楚要完成的任务，或指定要操作的 Windows 应用。尚未执行任何操作。", "Describe the task or name the Windows app and action. Nothing has run."],
+  decisionUnavailable: ["无法使用 Microsoft Decision，请检查部署和登录状态。尚未执行任何操作。", "Microsoft Decision is unavailable. Check the deployment and sign-in. Nothing has run."],
+  decisionTimeout: ["Microsoft Decision 响应超时，未执行操作。请重新发出指令。", "Microsoft Decision timed out. Nothing has run. Repeat your request."],
   ambiguous: ["有多个匹配的窗口。请在指令中说出完整窗口标题，或改为只授权一个窗口。", "Several windows match. Repeat the request with the exact window title or grant access to one window instead."],
   data: ["无法从来源窗口核对表格内容，未写入。", "The table could not be matched to the source window. Nothing was written."],
   display: ["请将目标窗口完整移到共享屏幕内，再重复指令。", "Move the entire target window onto the shared display, then repeat the request."],
@@ -14,14 +18,16 @@ const notices = {
   changed: ["目标窗口或控件已变化。请检查后重试。", "The target window or control changed. Check it and try again."],
   secure: ["请自行输入密码或其他凭据。", "Enter passwords and other credentials yourself."],
   unsupported: ["此控件不支持该操作。请手动完成这一步。", "This control does not support the requested action. Complete this step manually."],
-  application: ["不支持启动此应用。请手动打开。", "Skydive cannot launch this app. Open it manually."],
+  application: ["此应用不在可操作的窗口列表中。请在共享屏幕上打开受支持的应用，例如记事本，再说出应用名称和操作。", "That app isn’t available for control. Open a supported app such as Notepad on the shared display, then name the app and the action."],
+  selfTarget: ["Skydive 不能操作 Azure Live for Codex 自己的窗口，包括输入框和确认按钮。请手动操作，或指定其他应用，例如“在记事本中输入你好”。", "Skydive can’t control Azure Live for Codex itself, including its input and approval buttons. Use these controls yourself or name another app, for example “Type hello in Notepad.”"],
   unavailable: ["未找到应用或无法启动。请检查是否已安装。", "The app was not found or could not start. Check that it is installed."],
   launchTimeout: ["未能及时确认应用窗口是否已打开。请检查共享屏幕。", "The app window did not appear in time to verify it. Check the shared display."],
   noWindow: ["共享屏幕上没有匹配的可用窗口。请先打开应用，或把窗口移到共享屏幕上。", "No eligible window matched on the shared display. Open the app or move its window onto this display."],
   displayOnly: ["启动、切换或并排显示应用需要在本机选择“控制此屏幕”。", "To open, switch or arrange apps, choose Control this display in the app."],
   chooseOutlook: ["检测到新版 Outlook 和经典版 Outlook。请说“新版”或“经典版”。", "Both new Outlook and classic Outlook are available. Say “new” or “classic”."],
-  projectDetails: ["请说明要交给 Codex 的编程任务。可以分几句说，最后在悬浮栏确认。", "Describe the coding task for Codex. You can add details before confirming on the floating bar."],
+  projectDetails: ["请说明要交给 Codex 的任务。可以分几句说，最后在悬浮栏确认。", "Describe the task for Codex. You can add details before confirming on the floating bar."],
   projectReview: ["请在悬浮栏核对 Codex 任务。可以继续补充，点击“执行”后才会提交。", "Review the Codex task on the floating bar. Add details or select Run to submit it."],
+  fallbackReview: ["Windows 未执行操作。如需改用 Codex，请在悬浮栏核对任务并点击“执行”。", "Windows took no action. To try Codex instead, review the request on the floating bar and select Run."],
   additionFailed: ["未能把补充要求交给原任务，没有创建新任务。", "The addition could not be delivered to the original task. No new task was started."],
   codexReady: ["已连接 Codex App Server，尚未测试模型响应。", "Codex App Server is connected. The model response hasn't been tested."],
   codexUnavailable: ["Codex App Server 尚未就绪，未提交任务。", "Codex App Server isn't ready. No task was submitted."],
@@ -44,6 +50,21 @@ export type WindowsNotice = keyof typeof notices;
 export function windowsMessage(code: WindowsNotice) {
   const [zh, en] = notices[code];
   return tr(zh, en);
+}
+
+const fallbackReasons = {
+  empty: ["窗口没有可用控件", "No usable controls"],
+  noWindow: ["未找到目标窗口", "No matching window"],
+  provider: ["无法读取窗口控件", "Windows couldn't read the controls"],
+  noStep: ["Windows 没有可执行的步骤", "Windows found no supported step"],
+  limit: ["Windows 已达到规划上限", "Windows reached the planning limit"],
+} as const;
+
+export type WindowsFallback = keyof typeof fallbackReasons;
+
+export function fallbackDescription(reason: WindowsFallback, request: string) {
+  const [zh, en] = fallbackReasons[reason];
+  return tr(`${zh}。改用 Codex：${request}`, `${en}. Try Codex instead: ${request}`);
 }
 
 export function refusalCode(reason: string): WindowsNotice | "failed" | "unverified" {

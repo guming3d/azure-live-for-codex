@@ -60,8 +60,8 @@ static partial class Desktop
     sealed class Target {
         public IntPtr Handle;
         public string App, Title;
-        public int Pid;
-        public long Started;
+        public int Pid, ContentPid;
+        public long Started, ContentStarted;
         public bool Minimized;
     }
     static readonly Dictionary<string, Target> Candidates = new Dictionary<string, Target>();
@@ -129,31 +129,42 @@ static partial class Desktop
         } finally { CloseHandle(token); }
     }
 
-    static Target Inspect(IntPtr w, out string reason, bool includeMinimized = false)
+    static Target Inspect(IntPtr w, out string reason, bool includeMinimized = false, string expected = null)
     {
         reason = "unsupported";
-        if (w == IntPtr.Zero || !IsWindowVisible(w) || Pid(w) == owner || GetWindow(w, 4) != IntPtr.Zero) return null;
+        if (w == IntPtr.Zero || !IsWindowVisible(w) || GetWindow(w, 4) != IntPtr.Zero) return null;
+        int id = Pid(w), contentPid = 0;
+        if (id == 0 || id == owner) return null;
         string name;
-        using (var p = Process.GetProcessById(Pid(w))) {
 #if FIXTURE
-            if (w != Fixture.Window && w != Fixture.Second) return null;
-            name = w == Fixture.Window ? "Fixture" : "Destination";
+        if (w != Fixture.Window && w != Fixture.Second) return null;
+        name = w == Fixture.Window ? "Fixture" : "Destination";
 #else
-            if (!Apps.TryGetValue(p.ProcessName, out name)) return null;
-            if (IsOutlook(name) && !desktop) return null;
-            var cls = new StringBuilder(128);
-            GetClassName(w, cls, cls.Capacity);
-            if (cls.ToString() == "#32770" || (name == "File Explorer" && cls.ToString() != "CabinetWClass")) return null;
+        name = WindowApp(w, id, out contentPid);
+        if (name == null || (expected != null && name != expected) || (IsOutlook(name) && !desktop)) return null;
+        string cls = WindowClass(w);
+        if (cls == "#32770" || (name == "File Explorer" && cls != "CabinetWClass")) return null;
+#endif
+        using (var p = Process.GetProcessById(id)) {
+#if !FIXTURE
             if (IsOutlook(name) && (!OutlookProcess(p, name) ||
-                (name == ClassicOutlook && cls.ToString() != "rctrl_renwnd32"))) return null;
+                (name == ClassicOutlook && cls != "rctrl_renwnd32"))) return null;
 #endif
             bool minimized = IsIconic(w);
             if (minimized ? !includeMinimized || !RestoresHere(w) : !Visible(w)) { reason = "display"; return null; }
             reason = "protected";
             if (!IsWindowEnabled(w) || Restricted(w, p)) return null;
+            long contentStarted = 0;
+            if (contentPid != 0) {
+                using (var content = Process.GetProcessById(contentPid)) {
+                    if (Restricted(w, content)) return null;
+                    contentStarted = content.StartTime.Ticks;
+                }
+            }
             var caption = IsOutlook(name) ? "" : Caption(w);
-            if (caption == null) return null;
-            return new Target { Handle = w, Pid = p.Id, Started = p.StartTime.Ticks, App = name, Title = caption, Minimized = minimized };
+            if (caption == null || Pid(w) != id) { reason = "changed"; return null; }
+            return new Target { Handle = w, Pid = id, Started = p.StartTime.Ticks, ContentPid = contentPid,
+                ContentStarted = contentStarted, App = name, Title = caption, Minimized = minimized };
         }
     }
 
@@ -182,16 +193,21 @@ static partial class Desktop
         scope = null;
     }
 
-    static object Discover(Map cmd)
+    static object BeginScope(Map cmd, bool automatic)
     {
-        string nextMode = (string)cmd["mode"];
-        if (!new[] { "background", "drive", "guide", "dryRun" }.Contains(nextMode)) return Fail("mode");
+        string nextMode = automatic ? "auto" : (string)cmd["mode"];
+        if (!automatic && !new[] { "background", "drive", "guide", "dryRun" }.Contains(nextMode)) return Fail("mode");
         lock (State) {
             if (Number(cmd,"version") != stopVersion) return Fail("stopped");
             Forget();
             busy = stopped = revoked = false;
             scope = (string)cmd["scope"];
             mode = nextMode;
+            if (automatic) {
+                desktop = true;
+                once = used = false;
+                return new { ok = true };
+            }
         }
         string refusal = "unsupported";
         var targets = new List<object>();
@@ -459,6 +475,10 @@ static partial class Desktop
             if (!Current(drive)) return false;
             string result = DisplayText(calcResult);
             if (key.StartsWith("num")) return result != prior && result.EndsWith(key[3].ToString());
+            // Calculator creates the expression element only after the first operator is pressed.
+            if (calcExpression == null)
+                calcExpression = AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "CalculatorExpression"));
             string current = DisplayText(calcExpression);
             if (current == "" || current == expression) return false;
             if (key == "equalButton") return current.EndsWith("=") && Regex.IsMatch(result, @"\d$");
@@ -469,9 +489,26 @@ static partial class Desktop
         });
     }
 
+    // UI Automation stays in the background. Only focus-dependent input activates a window.
+    static bool FocusForInput(AutomationElement field)
+    {
+        if (!Current(false) || !SourceValid() || !CanAct() || !BringForward(bound)) return false;
+        if (!Current(true) || !SourceValid() || !CanAct()) return false;
+        if (field != null) {
+            if (!Belongs(field)) return false;
+            if (!field.Current.HasKeyboardFocus) field.SetFocus();
+        } else if (focused == null) {
+            // An inactive window has no keyboard focus. Only accept a control in the approved snapshot.
+            focused = Controls.Values.FirstOrDefault(e => e.Current.HasKeyboardFocus);
+        }
+        var target = field ?? focused;
+        return Belongs(target) && target.Current.HasKeyboardFocus && Current(true) && SourceValid() && CanAct();
+    }
+
     static object Act(Map cmd)
     {
         bool drive = (bool)cmd["activate"];
+        bool automatic = desktop && mode == "auto";
         if (drive != (mode == "drive") || Number(cmd, "pid") != pid || Number(cmd, "snapshot") != snapshot || !Current(false)) return Fail("changed");
         if (drive && GetForegroundWindow() != window) return Fail("foreground");
         var steps = (object[])cmd["steps"];
@@ -486,6 +523,10 @@ static partial class Desktop
                 if (Editable(e)) {
                     editor = e;
                     if (steps.Length == 1) {
+                        if (automatic) {
+                            if (!FocusForInput(e)) return Fail("foreground");
+                            continue;
+                        }
                         // Background selection is for a subsequent type step; it never takes focus.
                         if (!drive) { verified = false; continue; }
                         if (!CanAct() || !Current(true)) return Fail("changed");
@@ -535,7 +576,8 @@ static partial class Desktop
                     if (!Belongs(editor) || !Current(drive) || !CanAct()) return Fail("changed");
                     p.SetValue(text);
                     verified = ReadBack(() => Belongs(editor) && p.Current.Value == text);
-                } else if (drive && !text.Any(char.IsControl) && (editor.Current.ControlType == ControlType.Edit || app == "Notepad")) {
+                } else if ((drive || automatic) && !text.Any(char.IsControl) && (editor.Current.ControlType == ControlType.Edit || app == "Notepad")) {
+                    if (automatic && !FocusForInput(editor)) return Fail("foreground");
                     if (!Current(true) || !editor.Current.HasKeyboardFocus || !CanAct()) return Fail("foreground");
                     string before = replace ? "" : TextOf(editor);
                     var keys = new List<Input>();
@@ -548,7 +590,8 @@ static partial class Desktop
                     verified = before != null && before.Length <= 16000 && ReadBack(() => TextOf(editor) == before + text);
                 } else return Fail("needs foreground");
             } else if (step.ContainsKey("key")) {
-                if (!drive || !Keyboard(step)) return Fail("key unavailable");
+                if (automatic && !FocusForInput(null)) return Fail("foreground");
+                if ((!drive && !automatic) || !Keyboard(step)) return Fail("key unavailable");
                 verified = false;
             } else if (step.ContainsKey("scroll")) {
                 var el = Controls.Values.FirstOrDefault(e => e.TryGetCurrentPattern(ScrollPattern.Pattern, out pattern));
@@ -604,26 +647,41 @@ static partial class Desktop
             using (Process.Start(new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true })) {}
         }
         Target candidate = null;
-        string failure = null;
+        string failure = null, excluded = null;
+        // Count enumeration time too. The caller's watchdog must not kill the helper for a missing window.
+        var elapsed = Stopwatch.StartNew();
+        const int verifyMs = 6000;
         bool appeared = AwaitState(() => {
             var found = new List<Target>();
-            EnumWindows((w, unused) => {
+            bool complete = EnumWindows((w, unused) => {
+                if (stopped || elapsed.ElapsedMilliseconds >= verifyMs) return false;
                 if (before.Contains(w)) return true;
                 try {
                     string reason;
-                    var t = Inspect(w, out reason);
-                    if (t != null && t.App == name) found.Add(t);
+                    var t = Inspect(w, out reason, false, name);
+                    if (t != null) found.Add(t);
+                    else if (reason == "display" || reason == "protected") excluded = reason;
                 } catch (Exception) { /* closed or unavailable */ }
                 return true;
             }, IntPtr.Zero);
-            if (found.Count > 1) { failure = IsOutlook(name) ? "ambiguousOutlook" : "ambiguous"; return true; }
+            if (!complete || elapsed.ElapsedMilliseconds >= verifyMs) {
+                failure = failure ?? excluded ?? "launchTimeout";
+                return true;
+            }
+            // Startup can briefly expose several windows. Never pick one from an ambiguous scan.
+            if (found.Count > 1) {
+                candidate = null;
+                failure = IsOutlook(name) ? "ambiguousOutlook" : "ambiguous";
+                return false;
+            }
             var next = found.SingleOrDefault();
             bool stable = SameWindow(candidate, next);
             candidate = next;
+            if (stable) failure = null;
             return stable;
-        }, 40, 150);
+        }, verifyMs / 150, 150);
         if (failure != null) return Fail(failure);
-        if (!appeared || candidate == null) return Fail("launchTimeout");
+        if (!appeared || candidate == null) return Fail(excluded ?? "launchTimeout");
         return desktop ? UseWindow(candidate, IsOutlook(name) || mode == "drive", windowOnly) : (object)new { ok = true };
 #endif
     }
@@ -832,7 +890,7 @@ static partial class Desktop
         }
         if (!watching) return Fail("not armed");
         if (!cmd.ContainsKey("scope") || String.IsNullOrEmpty((string)cmd["scope"])) return Fail("permission");
-        if (op == "discover") return Discover(cmd);
+        if (op == "discover" || op == "enableDesktop") return BeginScope(cmd, op == "enableDesktop");
         if (revoked || scope != (string)cmd["scope"] || Number(cmd,"version") != stopVersion) return Fail("permission");
         if (op == "bind" || op == "bindDisplay" || op == "launch") {
             if (desktop || bound != null || stopped || (DateTime.UtcNow - offered).TotalSeconds >= 30) return Fail("permission");
@@ -884,7 +942,7 @@ static partial class Desktop
             fresh = false;
             return List(cmd);
         }
-        if (mode != "drive" && mode != "background") return Fail("permission");
+        if (mode != "drive" && mode != "background" && !(desktop && mode == "auto")) return Fail("permission");
         if (op == "desktop" && !desktop) return Fail("permission");
         if (op != "desktop" && op != "launch" && op != "act" && op != "office") return Fail("unknown operation");
         if (desktop) {

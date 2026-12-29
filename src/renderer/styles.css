@@ -247,6 +247,10 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .capsule-root > * { min-width: 0; box-sizing: border-box; }
 .capsule { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px 0 14px; border-radius: 30px; background: rgba(20, 24, 32, 0.88); color: #f2f5f8; backdrop-filter: blur(18px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
 .capsule > button { -webkit-app-region: no-drag; }
+.desktop-switch { display: flex; flex: none; align-items: center; gap: 8px; min-height: 34px; padding: 0 4px; border: 0; background: transparent; color: inherit; font-size: 13px; }
+.desktop-switch .switch { background: #66717e; }
+.desktop-switch .switch.on { background: #74b9fa; }
+.desktop-switch .switch.on span { background: #142337; }
 .capsule-text { flex: 1; min-width: 0; font-size: 13.5px; }
 .capsule > .cap-btn, .capsule > .cap-tag, .capsule > .mini-orb { flex: none; }
 /* Long text: two lines, then a click shows all of it. Buttons never shrink and wrap to the next line instead. */
