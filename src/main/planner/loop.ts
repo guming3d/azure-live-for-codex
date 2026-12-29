@@ -181,7 +181,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         const out = await runCommand(p, list, table.byNumber, shot, d, { risky, quits, sleep });
         history.push(`${p.raw} → ${out.note}`);
         if (p.verb !== "done" && p.verb !== "say") ran++;
-        d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
+        d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80), ...(p.verb === "script" ? { action: p.raw.slice(0, 160) } : {}) });
         if (out.final) {
           // done right after acting in the same turn: look at the result first (freefall's step check).
           // A script's own result is the evidence ("ok: made"); only UI steps are checked on the next screenshot.

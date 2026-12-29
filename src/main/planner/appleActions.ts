@@ -175,14 +175,26 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       const miss = need("text", a.text);
       if (miss) return { error: miss };
       const q = asStr(a.text);
-      const scan = (mbs: string) => [`repeat with mb in (${mbs})`, "try",
+      // Each email's text is read once (it was read twice), and the search stops at 10 s with what it has.
+      const scan = (mbs: string) => [`repeat with mb in (${mbs})`, "if ((current date) - t0) > 10 then exit repeat", "try",
         `set ms to (every message of mb whose subject contains ${q} or sender contains ${q})`,
-        "repeat with m in ms", "if (count of out) < 5 then",
-        'set end of out to "From: " & (sender of m) & " | Subject: " & (subject of m) & " | " & ((date received of m) as string) & " | Mailbox: " & (name of mb) & linefeed & (text 1 thru (my min(600, length of (content of m as string))) of (content of m as string))',
+        "repeat with m in ms", "if (count of out) < 5 then", "set c to (content of m as string)",
+        'set end of out to "From: " & (sender of m) & " | Subject: " & (subject of m) & " | " & ((date received of m) as string) & " | Mailbox: " & (name of mb) & linefeed & (text 1 thru (my min(600, length of c)) of c)',
         "end if", "end repeat", "end try", "end repeat"];
-      return { lines: ["on min(a, b)", "if a < b then return a", "return b", "end min", 'tell application "Mail"', "with timeout of 25 seconds", "set out to {}", ...scan("every mailbox"),
-        "if (count of out) < 5 then", "repeat with acc in accounts", ...scan("every mailbox of acc"), "end repeat", "end if", "end timeout", "end tell",
-        `if out is {} then error "no email about " & ${q}`, "set AppleScript's text item delimiters to (linefeed & \"---\" & linefeed)", "return out as text"] };
+      // An account's inbox: only its newest 200, one at a time, the clock checked on each — one "whose" over a large
+      // inbox ran past the 15 s cap by itself (multi-007, 2026-12-29).
+      const recent = (mbx: string) => [`set mbx to ${mbx}`, "set n to count of messages of mbx", "repeat with i from 1 to (my min(n, 200))",
+        "if ((current date) - t0) > 10 or (count of out) ≥ 5 then exit repeat", "set m to message i of mbx",
+        `if (subject of m) contains ${q} or (sender of m) contains ${q} then`, "set c to (content of m as string)",
+        'set end of out to "From: " & (sender of m) & " | Subject: " & (subject of m) & " | " & ((date received of m) as string) & " | Mailbox: " & (name of mbx) & linefeed & (text 1 thru (my min(600, length of c)) of c)',
+        "end if", "end repeat"];
+      // The mailboxes on this Mac, and only when nothing is there each account's inbox — not every folder of every
+      // account: a large account (761 results) made the search run past the 15 s cap, and the planner clicked through
+      // Mail instead (multi-007, 2026-12-29). It says where it looked, so the planner can try other words.
+      return { lines: ["on min(a, b)", "if a < b then return a", "return b", "end min", 'tell application "Mail"', "set out to {}", "set t0 to current date", "try", "with timeout of 12 seconds", ...scan("every mailbox"),
+        "if out is {} then", "repeat with acc in accounts", "try", ...recent("mailbox \"INBOX\" of acc"), "end try", "end repeat", "end if", "end timeout",
+        "on error number -1712", "if out is {} then error \"the search took too long; try a sender's name or a word from the subject\"", "end try", "end tell",
+        `if out is {} then error "no email about " & ${q} & " (on this Mac or in an inbox)"`, "set AppleScript's text item delimiters to (linefeed & \"---\" & linefeed)", "return out as text"] };
     }
     case "mail.flag":
     case "mail.read":

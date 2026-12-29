@@ -45,6 +45,7 @@ How to work:
 - End the turn after anything that changes the screen a lot (opening an app, loading a page, a dialog).
 - The app in front may not be the one the task needs (a Terminal or another app left in front): open the needed app first (open "Code editor", open "~/Projects/hello/main.py"), never handoff just because the wrong app is in front. A task about a file "in the editor" is done in the editor.
 - To open an app or a folder, or to switch to an app, write open "Name". Never use Spotlight (cmd+space) or cmd+tab for that.
+- Work across two apps in one pass: read what you need first without switching (script mail.find, notes.read, calendar.find, finder.list), then open the app you act in and stay there. Never open one app and then the other back and forth. If a read fails or finds nothing, try other words from the task (a sender's name, a word from the subject) before reading through the app's window.
 - Prefer keyboard shortcuts inside an app: cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+n a new window or document, cmd+s saves.
 - Use app menus by keyboard: press the item's shortcut, or press cmd+shift+/ to search the Help menu, type the item name, then press down and return.
 - Click the center of targets. Never guess coordinates outside the screenshot.

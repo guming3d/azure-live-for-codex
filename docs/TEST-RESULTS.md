@@ -287,6 +287,22 @@ moved and listed all three photos: the decision model's "clearly not" now gives 
 (A run reported earlier as gpt-6.3-astra was in fact gpt-6.2-sol: the suite reuses a running app, which still had sol
 loaded.)
 
+## After 7b — reading mail faster (2026-12-29)
+
+astra's 8 turns on multi-007 were mostly waiting: a `mail.find` that searched every folder of a large real account ran
+past the 15 s cap (twice a run), and the planner opened Mail and Safari back and forth. Changes in 0.2.11.1: the
+mailboxes on this Mac first, an account's inbox (newest 200) only when nothing is there, the text read once, back
+within ~10 s; and read first, then act in the other app.
+
+| Case | Before | After |
+|---|---|---|
+| multi-007-code-to-login | pass 114 s; then fail 55 s | pass 61 s, pass 56 s |
+| mail-015-who-sent | pass 20–28 s | pass 38 s (one run 59 s) |
+| mail-012 / multi-004 | pass 21–35 s / 31–37 s | pass 40 s / 34 s |
+
+The search still timed out once in each multi-007 run; the next runs log the words it was given. Two of these runs
+fell back to terra because the decision model did not answer (now logged as `skydive.router.decider`).
+
 ## Standing — 0.2.11.0, each case by its latest result (2026-12-29)
 
 Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3

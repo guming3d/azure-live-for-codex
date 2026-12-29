@@ -1054,7 +1054,19 @@ async function plannerPath(text: string, input: "voice" | "text", model?: string
 /** The decision model's choice for the router, when its key is set and the done check's model is in use. */
 function routerChoose() {
   const key = childEnv.TYPESAFE_API_KEY;
-  return key ? jevChoose(key, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl }) : undefined;
+  if (!key) return undefined;
+  // When it does not answer, say why in the log (two runs on 2026-12-29 fell back to terra with no trace of it).
+  const fetchImpl: typeof fetch = async (url, init) => {
+    try {
+      const r = await fetch(url, init);
+      if (!r.ok) log("skydive.router.decider", { status: r.status });
+      return r;
+    } catch (e) {
+      log("skydive.router.decider", { error: String((e as Error)?.name === "AbortError" ? "timeout (3 s)" : e).slice(0, 120) });
+      throw e;
+    }
+  };
+  return jevChoose(key, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl, fetchImpl });
 }
 
 async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0, ranMenus: string[] = [], only?: "realtime"): Promise<boolean | string> {
@@ -1473,6 +1485,9 @@ function createCapsule(): void {
     hasShadow: true,
     show: false,
     fullscreenable: false,
+    // The capsule floats over other apps and is never the key window: without this macOS spends the first click on
+    // activating it, so its buttons (stop, mic, Run / Cancel) seemed not to react (owner, 2026-12-29).
+    acceptFirstMouse: true,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
   capsule.setAlwaysOnTop(true, "floating");

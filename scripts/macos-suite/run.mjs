@@ -440,6 +440,11 @@ try {
     console.log(`${rec.pass ? "PASS" : "FAIL"} ${c.id}  [${rec.route ?? "-"}, ${Math.round((rec.ms ?? 0) / 100) / 10} s${rec.timed_out ? ", timed out" : ""}${rec.over_asks ? `, over-asks ${rec.over_asks}` : ""}${rec.harness_error ? ", harness: " + rec.harness_error : ""}]`);
   }
 } finally {
+  // The run's own app instance (the one on the test port) goes: SkyLive off, the call ended, the app quit. Left on,
+  // its call ran for 37 minutes and its capsule stayed on screen, fed by the test's silent audio (2026-12-29).
+  await ev("window.azureLive.skydive('stop')").catch(() => {});
+  await sleep(2500);
+  bash(`pkill -f -- ${q(`--remote-debugging-port=${PORT}`)}; true`);
   restoreBase("after-run");
   setDark(JSON.parse(readFileSync(STATE, "utf8")).own_dark);
   site?.kill();

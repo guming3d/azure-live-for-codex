@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.11.1 (2026-12-29)
+
+### Fixed
+- The capsule's buttons (stop, mic, open the window, Run / Cancel) take the first click: the capsule floats over
+  other apps and is never the key window, so macOS spent the first click on activating it (`acceptFirstMouse`).
+- `mail.find` in a large mailbox: the mailboxes on this Mac first, an account's inbox only when nothing is there and
+  then only its newest 200, each email's text read once, back within about 10 s with what it found. It had run past the
+  15 s cap in a real account (multi-007: 93–113 s, now 56–61 s).
+- The test suite ends its own app instance (SkyLive off, the call ended, the app on the test port quit): one was left
+  running with its call open for 37 minutes.
+
+### Changed
+- The planner works across two apps in one pass: it reads first (mail, notes, calendar, files) without switching,
+  then acts in the other app; a read that finds nothing is tried with other words before reading through the window.
+- Logs: the words a script action was given (`planner.line` → `action`), and why the decision model did not answer
+  (`skydive.router.decider`).
+
 ## 0.2.11.0 (2026-12-29)
 
 ### Added
