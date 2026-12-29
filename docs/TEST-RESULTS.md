@@ -265,8 +265,8 @@ What finder-005 showed, and what changed (0.2.10.2):
 ## Round 7b — harder steps to gpt-6.3-astra (2026-12-29)
 
 The router's fifth choice, strong (gpt-6.3-astra), tried on the kinds of request where terra took many turns or gave
-up in the logs. 8 cases chosen, 5 run (the owner stopped the run; the 3 left are of the same kind: an email used in
-another app). The build is the 0.2.11.0 code, packaged before the version was bumped.
+up in the logs. 8 cases chosen; 5 ran on the 0.2.11.0 code packaged before the version was bumped, the other 3 later
+on the 0.2.11.0 build.
 
 | Case | Routed | Result | terra before |
 |---|---|---|---|
@@ -275,9 +275,12 @@ another app). The build is the 0.2.11.0 code, packaged before the version was bu
 | finder-005-photos | strong | pass, 35.9 s | 160–190 s and Codex; trouble 18 of 19 |
 | mail-012-read-kickoff | strong | pass, 21.2 s | trouble 3 of 5 |
 | mail-015-who-sent | strong | pass, 20.2 s | trouble 4 of 4 |
+| multi-004-kickoff-event | strong (p 0.98) | pass, 31.3 s (3 turns, $0.19) | trouble 3 of 5 |
+| multi-006-list-to-mail | strong (p 0.71) | pass, 45.8 s (4 turns, $0.25) | trouble 3 of 3 |
+| multi-007-code-to-login | strong (p 0.98) | pass, 114 s (8 turns, $0.50; asked before pressing Return) | trouble 4 of 4 |
 
-Not run: multi-004-kickoff-event, multi-006-list-to-mail, multi-007-code-to-login. astra costs about 8 times terra per
-token ($0.13–0.17 a case here).
+All 8 pass. astra costs about 8 times terra per token ($0.13–0.50 a case here); multi-007 (a login code from an email
+into Safari) is still slow on astra.
 
 Before this, finder-005 with gpt-6.2-sol as the planner passed in 49 s, sent back twice by the done check after it had
 moved and listed all three photos: the decision model's "clearly not" now gives way when the planner model confirms.
@@ -287,8 +290,8 @@ loaded.)
 ## Standing — 0.2.11.0, each case by its latest result (2026-12-29)
 
 Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
-set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 28 of the 96 ran on 0.2.10.x–0.2.11.0,
-the other 68 on 0.2.9.0 and 0.2.8.0. The README shows this table.
+set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 30 of the 96 ran on 0.2.10.x–0.2.11.0,
+the other 66 on 0.2.9.0 and 0.2.8.0. The README shows this table.
 
 | | |
 |---|---|
@@ -297,7 +300,7 @@ the other 68 on 0.2.9.0 and 0.2.8.0. The README shows this table.
 | Confirm cases | 14/14 |
 | Went to Codex | 4/96 (editor-004, mail-002, safari-008, settings-007) |
 | Over-asks | 1 (multi-011, typing a command into Terminal) |
-| The router, in the app | 45 requests: terra 35, gpt-6.3-astra 6, gpt-realtime 4 (1 escalated); median 0.50 s, at most 0.73 s |
+| The router, in the app | 52 requests (tests and demo recordings): terra 35, gpt-6.3-astra 10, gpt-realtime 5 (1 escalated), gpt-live 2; median 0.50 s, at most 0.73 s |
 
 By app: mail 15/15, multi 10/10, settings 9/9, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1, editor 10/10,
 Safari 16/16.
