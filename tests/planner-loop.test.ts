@@ -120,6 +120,15 @@ describe("planner gate: parity with freefall", () => {
     expect(press(["cmd", "shift", "q"]).kind).toBe("confirm");
     expect(press(["cmd", "return"]).kind).toBe("confirm");
     expect(press(["cmd", "l"]).kind).toBe("allow");
+    expect(press(["cmd", "w"]).kind).toBe("allow"); // the app asks itself before unsaved work is lost (round 5: 4 over-asks)
+    expect(press(["cmd", "q"])).toEqual({ kind: "confirm", why: "quits: cmd+q" });
+    const quitTask = judge({ verb: "press", args: { keys: ["cmd", "q"] }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, taskQuits: true });
+    expect(quitTask.kind).toBe("allow"); // "Quit TextEdit" is the task itself
+    const menu = (path: string, taskQuits = false) => judge({ verb: "menu", args: { path }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, taskQuits }).kind;
+    expect(menu("Finder > Empty Trash…")).toBe("confirm");
+    expect(menu("TextEdit > Quit TextEdit")).toBe("confirm");
+    expect(menu("TextEdit > Quit TextEdit", true)).toBe("allow");
+    expect(menu("File > Close Window")).toBe("allow");
     expect(press(["delete"]).kind).toBe("allow"); // backspace in a text field
   });
 });
@@ -387,5 +396,28 @@ describe("file.create / file.append", () => {
     const s = (scriptFor({ do: "file.create", path: "~/p/u.py", text: "a\nb" }, "/Users/me") as { lines: string[] }).lines.join("\n");
     expect(s).toContain("test ! -e");
     expect(s).toContain('quoted form of ("a" & linefeed & "b")');
+  });
+});
+
+describe("file.replace / file.removeLines (editor-009: typing into VS Code failed, round 6)", () => {
+  it("texts go through the environment, never into the perl code; nothing matching is an error", () => {
+    const r = scriptFor({ do: "file.replace", path: "~/p/main.py", find: "Hello", with: "Hi" }, "/Users/me") as { lines: string[] };
+    const s = r.lines.join("\n");
+    expect(s).toContain('"F=" & quoted form of ("Hello") & " W=" & quoted form of ("Hi")');
+    expect(s).toContain("s/\\\\Q$ENV{F}\\\\E/$ENV{W}/g");
+    expect(s).toContain('if n is "0" then error "no match in the file"');
+  });
+  it("needs its text; refuses scripts and hidden files", () => {
+    expect(scriptFor({ do: "file.removeLines", path: "~/p/notes.md", contains: "" })).toEqual({ error: 'file.removeLines needs "contains"' });
+    expect(scriptFor({ do: "file.replace", path: "~/.zshrc", find: "a" })).toEqual({ error: "file.replace: not for programs, scripts or hidden files" });
+  });
+});
+
+describe("mail.find (mail-012: reading an email by clicking around ran out of turns, round 6)", () => {
+  it("searches subject or sender in every mailbox, at most 5, read-only", () => {
+    const s = (scriptFor({ do: "mail.find", text: "kickoff" }) as { lines: string[] }).lines.join("\n");
+    expect(s).toContain('whose subject contains "kickoff" or sender contains "kickoff"');
+    expect(s).toContain("if (count of out) < 5 then");
+    expect(s).not.toMatch(/\b(delete|move|send|set flagged|set read)\b/);
   });
 });

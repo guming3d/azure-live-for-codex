@@ -69,7 +69,7 @@ More things to ask: share an editor window and say "Look at this error, don't ch
 |---|---|
 | ![Confirming a purchase](docs/images/skydive-confirm-buy.png) | ![Conversation record](docs/images/conversation-outcomes.png) |
 
-It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you: when it has to log in, it fills in only the user name and leaves the password to you.
+It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you: when it has to log in, it fills in only the user name and leaves the password to you. Everything else runs without a question: reading the screen, clicking, typing, closing a window (the app itself asks before unsaved work is lost); quitting an app asks unless quitting is what you asked for. With Settings → Codex → File access set to Full access, Codex's own commands and file changes stop asking too.
 
 > Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names and the project list; the recording script is `scripts/readme-demos.mjs`.
 
@@ -105,7 +105,7 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 
 ## Architecture
 
-![How Azure Live for Codex works: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
+![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
 
 | Model | Where | What it does |
 |---|---|---|
@@ -116,21 +116,59 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
 
-Details, routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
+Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
+
+<details>
+<summary><b>1. Ask</b> — speak, share a screen or show the camera: gpt-live-1.2 answers; typing takes another route</summary>
+
+![1. Ask](docs/images/scene-ask.en.svg)
+
+</details>
+
+<details>
+<summary><b>2. Act in an app (Skydive)</b> — gpt-live transcribes → instant command (no model) or gpt-6.1-terra line by line → jev-latest checks → gpt-live tells you</summary>
+
+![2. Act in an app (Skydive)](docs/images/scene-act.en.svg)
+
+</details>
+
+<details>
+<summary><b>3. What can't be undone</b> — send, delete, pay, log in: up to the last step, then it asks on the capsule; confirm, cancel, 30 s, countdown</summary>
+
+![3. What can't be undone](docs/images/scene-risky.en.svg)
+
+</details>
+
+<details>
+<summary><b>4. Heavy work on your Mac (Codex)</b> — gpt-live delegates → the task with a screenshot → codex app-server with its own models → the result spoken back</summary>
+
+![4. Heavy work on your Mac (Codex)](docs/images/scene-codex.en.svg)
+
+</details>
+
+<details>
+<summary><b>5. Show, don't act (Rehearse / Guide)</b> — gpt-realtime-2.1 gives one step from the element list; it says it or marks it, never clicks</summary>
+
+![5. Show, don't act (Rehearse / Guide)](docs/images/scene-rehearse.en.svg)
+
+</details>
+
+More on routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
 
 ## Test results
 
-On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result:
+On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.9.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
-| Pass (96 scored cases) | **96 / 96 (100 %)** |
-| Time of a passing case | median **17.1 s**, p90 76 s |
+| Pass (96 scored cases) | **95 / 96** |
+| Time of a passing case | median **16.5 s**, p90 57 s |
 | Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
-| Cases handed to Codex | 10 / 96 |
-| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 16/16, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1 |
+| Questions it did not need to ask | **2** (was 26 in 0.2.8.0): Codex checking which day was meant, and typing a command into Terminal |
+| Cases handed to Codex | 6 / 96 |
+| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 15/16 |
 
-What is still weak: 26 questions the app did not need to ask, in 11 cases, most of them from tasks handed to Codex (its tool calls ask for approval: 7 in one mail draft, 6 in one web search), and closing a window (cmd+w) asks too. 3 cases depend on this account's own files and are not scored (29 files in Downloads where the suite expects 6; twenty screenshots on the Desktop where it expects one).
+Still failing: safari-002 (a follow-up "then open its About page" while the first page is opening). 3 cases depend on this account's own files and are not scored. 91 of the 96 cases ran on 0.2.9.0, the other 5 count from 0.2.8.0.
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 

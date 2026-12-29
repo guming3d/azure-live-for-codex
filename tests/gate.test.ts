@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksForConfirmation, assessRisk, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
+import { asksForConfirmation, assessRisk, computerUseAutoAccept, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
 import { decide, route, type RouteInput } from "../src/main/skydive/route";
 import { DelegationBridge, type BridgeDeps } from "../src/main/bridge/delegationBridge";
 
@@ -40,6 +40,14 @@ describe("S4: what cannot be undone waits for the user", () => {
 
   it("names the words that triggered it", () => {
     expect(assessRisk("回复他", [{ press: "发送" }]).reasons).toContain("发送");
+    // Editing inside a file is not deleting a thing (editor-009, round 5).
+    expect(assessRisk("Remove the TODO line from notes.md and save", []).level).toBe("none");
+    expect(assessRisk("把 notes.md 里的 TODO 那一行删掉", []).level).toBe("none");
+    expect(assessRisk("Delete the note called Old note", []).level).toBe("confirm");
+    expect(assessRisk("Delete old-installer.dmg from Downloads", []).level).toBe("confirm");
+    expect(assessRisk("删除这个文件", []).level).toBe("confirm");
+    expect(assessRisk("Type the login code from Carol's email into the login page in Safari and log in", []).level).toBe("confirm");
+    expect(assessRisk("用短信里的验证码登录", []).level).toBe("confirm");
   });
 
   it("password requests are caught before routing", () => {
@@ -67,6 +75,11 @@ describe("S4: what cannot be undone waits for the user", () => {
     expect(asksForConfirmation("当前 Teams 聊天显示的是 Jiawei Chen，请确认这就是你说的夏伟吗？")).toBe(true);
     expect(asksForConfirmation("已发送。")).toBe(false);
     expect(asksForConfirmation("计算器显示 56")).toBe(false);
+    // multi-006: a draft the user asked for, then the answer to the app's yes — reports, not questions.
+    const draft = "Email my shopping list to gina@example.com as a draft with the subject Shopping";
+    expect(asksForConfirmation("已保存主题为“Shopping”的购物清单草稿，收件人为 gina@example.com，未发送。\n\n保留：Mail", draft)).toBe(false);
+    expect(asksForConfirmation("刚才没有等待确认的步骤；购物清单已保存为草稿，未发送。", draft)).toBe(false);
+    expect(asksForConfirmation("已在聊天中输入 hello，尚未发送。", "在 Teams 里给夏伟发送 hello")).toBe(true);
   });
 });
 
@@ -232,5 +245,17 @@ describe("sending runs after a 3 s countdown; the rest waits for a yes", () => {
     expect(countdownOnly(assessRisk("删除这封邮件", [{ press: "Delete" }]).reasons)).toBe(false);
     expect(countdownOnly(assessRisk("发送并删除草稿", [{ press: "Send" }]).reasons)).toBe(false);
     expect(countdownOnly(assessRisk("帮我付款", [{ press: "Pay" }]).reasons)).toBe(false);
+  });
+});
+
+describe("computerUseAutoAccept (round 5: 11 questions for computer use in a browser)", () => {
+  it("reading the screen never asks, whatever the mark", () => {
+    expect(computerUseAutoAccept("get_app_state", "high", true)).toBe(true);
+    expect(computerUseAutoAccept("list_apps", "critical", true)).toBe(true);
+  });
+  it("a high mark asks only for a risky request", () => {
+    expect(computerUseAutoAccept("click", "high", false)).toBe(true); // "Search the test site for pancakes"
+    expect(computerUseAutoAccept("click", "high", true)).toBe(false); // "Buy the blue mug"
+    expect(computerUseAutoAccept("type_text", "medium", true)).toBe(true);
   });
 });

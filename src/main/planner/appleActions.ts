@@ -20,6 +20,7 @@ export type AppleAction =
   | { do: "mail.read"; subject: string; read?: boolean }
   | { do: "mail.move"; subject: string; mailbox: string }
   | { do: "mail.reply"; subject: string; text: string; all?: boolean }
+  | { do: "mail.find"; text: string }
   | { do: "finder.newFolder"; in: string; name: string }
   | { do: "finder.duplicate"; path: string }
   | { do: "finder.move"; path: string; to: string; create?: boolean }
@@ -29,7 +30,9 @@ export type AppleAction =
   | { do: "finder.open"; path: string }
   | { do: "excel.set"; cells: Record<string, string | number>; replace?: boolean }
   | { do: "file.create"; path: string; text: string }
-  | { do: "file.append"; path: string; text: string };
+  | { do: "file.append"; path: string; text: string }
+  | { do: "file.replace"; path: string; find: string; with?: string }
+  | { do: "file.removeLines"; path: string; contains: string };
 
 export const ACTION_HELP = `script {"do":"calendar.add","title":"…","calendar":"Home","start":"YYYY-MM-DD HH:MM","minutes":30}
 script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (keeps its length)
@@ -41,6 +44,7 @@ script {"do":"file.tail","path":"~/Documents/report.txt","lines":5}      (read-o
 script {"do":"finder.list","path":"~/Downloads"}                         (read-only: first line "N items: F files, D folders", then the names, folders end with /; e.g. find the photos, then finder.move each)
 script {"do":"screenshot.folder","path":"~/Documents"}                   (where screenshots are saved; the folder must exist)
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
+script {"do":"mail.find","text":"kickoff"}                              (read-only: up to 5 emails whose subject or sender has it — sender, date, mailbox, the start of the text)
 script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}       (a reply draft, saved and open in its window, NOT sent; "all":true replies to all)
 script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do":"finder.duplicate","path":"~/Downloads/budget.csv"}
 script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.copy","path":"~/Documents/report.txt","to":"~/Desktop"}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
@@ -48,6 +52,8 @@ script {"do":"finder.reveal","path":"~/Projects/web/a.txt"}              (open i
 script {"do":"finder.open","path":"~/Projects/web"}                      (a Finder window showing that folder; also "Go to Folder")
 script {"do":"file.create","path":"~/Projects/hello/utils.py","text":"def add(a, b):\n    return a + b\n"}   (a NEW file with this text; refused if it exists)
 script {"do":"file.append","path":"~/Projects/hello/README.md","text":"Run it with python main.py"}   (adds the text as the file's last line)
+script {"do":"file.replace","path":"~/Projects/hello/main.py","find":"Hello","with":"Hi"}   (every exact match; says how many)
+script {"do":"file.removeLines","path":"~/Projects/hello/notes.md","contains":"TODO"}   (deletes each line that has it)
   For files: prefer these to typing into a code editor (typing there often fails); an editor showing the file reloads it.
 script {"do":"excel.set","cells":{"A1":"客户","B1":"金额","A2":"张三","B2":300}}   (Excel's active sheet, all cells in one line; numbers as numbers, "=SUM(B2:B3)" as a formula; a cell that is not empty is kept unless "replace":true — use it when the task says to change or overwrite)
 - Paths start with ~/ (the user's home). Several files: one line each.
@@ -163,6 +169,21 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       const n = Math.max(1, Math.min(50, Math.round(Number(a.lines ?? 5))));
       return { lines: [`return do shell script "tail -n ${n} " & quoted form of ${asStr(p)}`] };
     }
+    case "mail.find": {
+      // Reading an email without the Mail window: "What time is the kickoff, according to Bob's email?" clicked around the
+      // list for 12 turns (mail-012, round 6, 2026-12-28). Subject or sender, every mailbox, at most 5, the start of each.
+      const miss = need("text", a.text);
+      if (miss) return { error: miss };
+      const q = asStr(a.text);
+      const scan = (mbs: string) => [`repeat with mb in (${mbs})`, "try",
+        `set ms to (every message of mb whose subject contains ${q} or sender contains ${q})`,
+        "repeat with m in ms", "if (count of out) < 5 then",
+        'set end of out to "From: " & (sender of m) & " | Subject: " & (subject of m) & " | " & ((date received of m) as string) & " | Mailbox: " & (name of mb) & linefeed & (text 1 thru (my min(600, length of (content of m as string))) of (content of m as string))',
+        "end if", "end repeat", "end try", "end repeat"];
+      return { lines: ["on min(a, b)", "if a < b then return a", "return b", "end min", 'tell application "Mail"', "with timeout of 25 seconds", "set out to {}", ...scan("every mailbox"),
+        "if (count of out) < 5 then", "repeat with acc in accounts", ...scan("every mailbox of acc"), "end repeat", "end if", "end timeout", "end tell",
+        `if out is {} then error "no email about " & ${q}`, "set AppleScript's text item delimiters to (linefeed & \"---\" & linefeed)", "return out as text"] };
+    }
     case "mail.flag":
     case "mail.read":
     case "mail.move":
@@ -200,6 +221,26 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
       const verb = a.do === "finder.copy" ? "duplicate" : "move";
       return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `${verb} ${item(src)} to ${item(dst)}`, "end tell", a.do === "finder.copy" ? 'return "copied"' : 'return "moved"'] };
+    }
+    case "file.replace":
+    case "file.removeLines": {
+      // Editing inside a text file without the editor: typing into VS Code failed ("no focused element") and
+      // "Remove the TODO line from notes.md" ran out of time (editor-009, 2026-12-28). perl is on every Mac; the texts go
+      // in through the environment, so nothing in them is read as code. Refused when nothing matches.
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      if (/\.(app|command|sh|zsh|bash|tool|pkg|plist|scpt|applescript|workflow)$/i.test(p) || /\/\.[^/]+(\/|$)/.test(p)) return { error: `${a.do}: not for programs, scripts or hidden files` };
+      const needle = a.do === "file.replace" ? a.find : a.contains;
+      if (typeof needle !== "string" || !needle) return { error: a.do === "file.replace" ? 'file.replace needs "find"' : 'file.removeLines needs "contains"' };
+      const f = `quoted form of ${asStr(p)}`;
+      const env = `"F=" & quoted form of (${asStr(needle)}) & " W=" & quoted form of (${asStr(a.do === "file.replace" ? String(a.with ?? "") : "")}) & " "`;
+      const count = a.do === "file.replace" ? "my $n = () = /\\\\Q$ENV{F}\\\\E/g; print $n" : "my $n = () = /^.*\\\\Q$ENV{F}\\\\E.*$/mg; print $n";
+      const edit = a.do === "file.replace" ? "s/\\\\Q$ENV{F}\\\\E/$ENV{W}/g" : "s/^.*\\\\Q$ENV{F}\\\\E.*(\\\\n|$)//mg";
+      return { lines: [`set f to ${f}`,
+        `set n to do shell script "test -f " & f & " || { echo 'no such file' >&2; exit 3; }; " & ${env} & "perl -0ne '${count}' " & f`,
+        'if n is "0" then error "no match in the file"',
+        `do shell script ${env} & "perl -0pi -e '${edit}' " & f`,
+        a.do === "file.replace" ? 'return "replaced " & n' : 'return "removed " & n & " line(s)"'] };
     }
     case "file.create":
     case "file.append": {

@@ -4,23 +4,29 @@
 
 ## 组件
 
-![Azure Live for Codex 是怎么工作的](images/architecture.svg)
+![Azure Live for Codex 总览](images/architecture.svg)
 
-- **密钥不出主进程**：渲染进程只负责 SDP 和媒体；`contextIsolation`、沙箱化 preload、固定 IPC 接口。
-- **从 Finder 启动也能工作**：启动时读取登录 shell 的环境变量，自动找到真正的 `codex` 和 `AZURE_OPENAI_API_KEY`。
-- **只管理自己的子进程**：退出时只停自己启动的 `codex app-server`，不碰机器上其他 Codex 进程。
-- **用到的模型**（2026-12-28 起每个都画在图里）：
+每个场景一张完整的图（README 里也有，可点开）：最上面是模型链，然后是主流程、所有分支、前提和依赖。
 
-  | 模型 | 在哪里 | 做什么 | 设置 |
-  |---|---|---|---|
-  | `gpt-live-1.2` | Azure（你的资源） | 实时语音和画面；自己能答的直接答，要动手的委托给应用 | 设置 → 语音 |
-  | `gpt-6.1-terra` | Azure | Skydive 的规划模型：每一轮看截图和元素写操作；完成检查拿不准时说出缺了什么 | 设置 → Skydive → 规划与完成检查 |
-  | `jev-latest`（决策模型，可选） | TypeSafe（`TYPESAFE_API_KEY`） | 完成检查：只回答“做完了吗”的概率，约 0.3 秒；只发文字，不发截图 | 同上，可换模型、地址，或改成只用规划模型 / 关闭 |
-  | `gpt-realtime-2.1` | Azure | 演练、引导模式和关掉规划循环时：单步给出要按的元素和要输入的字 | 设置 → Skydive → 静默操作 |
-  | Codex 的推理模型（如 `gpt-6.3-astra`） | Azure，由 Codex 自己调用 | 交给 Codex 的重活；Computer Use 操作应用 | `~/.codex/config.toml`、设置 → Codex |
-  | 即时指令 | 本机 | “打开 X”“下一页”等固定说法，**不用模型** | 设置 → Skydive → 快速操作 |
+### 1. 问问题
 
-- **操作电脑的小助手** `native/alc-input.swift`：按辅助功能元素操作（不按屏幕坐标），后台模式下不激活应用、按键只发给目标应用；只监听不拦截地留意 Esc 和你的输入，只报告“按了 Esc”“有输入”，从不报告按了什么键。
+![1. 问问题](images/scene-ask.svg)
+
+### 2. 在应用里做事（Skydive）
+
+![2. 在应用里做事（Skydive）](images/scene-act.svg)
+
+### 3. 撤不回的事
+
+![3. 撤不回的事](images/scene-risky.svg)
+
+### 4. 本机的重活（Codex）
+
+![4. 本机的重活（Codex）](images/scene-codex.svg)
+
+### 5. 只看不动手（演练 / 引导）
+
+![5. 只看不动手（演练 / 引导）](images/scene-rehearse.svg)
 
 ## 不同情况下走哪条路
 
@@ -35,7 +41,7 @@
 | 任务进行中插话 | `turn/steer`（带 `expectedTurnId`），不新建任务；没有新内容的重复委托直接合并 | 同上 |
 | 取消 | `turn/interrupt`，并说明“已执行的操作不会回滚” | 同上 |
 | 共享时委派 | 附上共享画面的高清截图（实时视频会被压缩，小字和数字以截图为准）；密码管理器的区域涂黑 | `captureKeyframe`（`src/main/main.ts`） |
-| 审批 | 命令 / 改文件 / 权限 / MCP 表单确认进审批框；“本次会话都允许”对 MCP 用 `_meta.persist=session` | `onServerRequest`（`src/main/main.ts`） |
+| 审批 | 命令 / 改文件 / 权限 / MCP 表单确认进审批框；“本次会话都允许”对 MCP 用 `_meta.persist=session`。Codex 的电脑操作（设置里允许时）：读屏幕永远不问，标成高风险的只在请求本身是发送 / 删除 / 付款 / 登录时才问（`computerUseAutoAccept`），每次都记进日志 `codex.elicitation`。文件权限设成“完全访问”时，Codex 用 danger-full-access 沙盒，跑命令、改文件不再审批 | `onServerRequest`（`src/main/main.ts`）、`src/main/skydive/gate.ts` |
 | Skydive：整句是即时指令 | 不经过模型，直接执行 | `src/main/skydive/instant.ts` |
 | Skydive：其余请求（后台、前台模式） | 规划循环：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
 | Skydive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；中间或没回答时由 `gpt-6.1-terra` 判断；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |
