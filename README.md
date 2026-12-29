@@ -101,8 +101,6 @@ It answers right away when it can; work in an app is done there and checked befo
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
 
-The **Operator** (`alc-input`) in the diagrams is the app's own native helper, written in Swift (`native/alc-input.swift`): it presses buttons and types by accessibility element (in the background without moving your pointer), lists an app's buttons and fields for the planner, captures the target window, refuses password fields, and notices Esc pressed twice. It needs the Accessibility and Screen Recording permissions.
-
 Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
 
 <details>
@@ -139,6 +137,29 @@ Each scene, complete: the model chain on top (who receives it, decides, does it,
 ![5. Show, don't act (Rehearse / Guide)](docs/images/scene-rehearse.en.svg)
 
 </details>
+
+### The Operator (`alc-input`)
+
+The **Operator** in the diagrams is `alc-input` (alc = **A**zure **L**ive for **C**odex, the prefix of the project's own names), a Swift program bundled in the app (`native/alc-input.swift`, ~1,350 lines). The app starts it as a child process and sends it one JSON command per line ("list this app's elements", "press #3"); it answers one JSON line each. It is not AppleScript: it calls macOS's own interfaces directly.
+
+| What it does | macOS interface | Note |
+|---|---|---|
+| Reads an app's buttons and fields | Accessibility API (`AXUIElement`) | The same interface VoiceOver uses; the planner's `#3 button "New Note"` comes from here |
+| Presses buttons, fills fields | Accessibility API (`AXUIElementPerformAction` / `SetAttributeValue`) | By element, never by screen coordinates |
+| Types and presses shortcuts | Quartz events (`CGEvent`, `postToPid`) | Sent to the target app only: in the background, without moving your pointer or the front app |
+| Captures the target window | ScreenCaptureKit | That one window; ~0.15 s (2.8 s with `screencapture`) |
+| Notices Esc twice and you taking over | a listen-only event tap (`CGEventTap`) | Reports only "Esc pressed" / "input", never which keys; its own events are marked |
+| Types English under a Chinese input method | Carbon input sources (`TISSelectInputSource`) | Switches to the ASCII layout while typing, then back |
+| Electron apps (VS Code, Teams) | `AXManualAccessibility` | Without it, their element list is empty |
+
+The shortcut actions (Calendar, Mail, Notes, Finder, Excel, text files) are AppleScript run by the main process with `osascript`, not by `alc-input`. Why a separate program:
+
+- **Electron can't call these interfaces**: the main process is Node.js; a separate program is simpler than a native Node module, and a crash in it does not take the app down.
+- **AppleScript's UI scripting (System Events) is not enough**: every attribute read is an Apple event, so reading one window takes seconds; `keystroke` goes only to the front app, so it can't work in the background; it can't capture a window or listen for Esc.
+- **Codex's Computer Use is slow**: each step goes through a model and approvals, 5–14 s; an `alc-input` step takes milliseconds — why a Skydive task takes a median 16.5 s and a Codex task often 1–3 minutes.
+- **The last check belongs where it acts**: before each step it checks the element is still the one listed (the screen changed: refused) and that it is not a password field (refused).
+
+It needs the Accessibility and Screen Recording permissions.
 
 More on routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
 

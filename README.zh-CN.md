@@ -99,8 +99,6 @@
 | Codex 自己的模型 | Azure，由 Codex 调用 | 交给 Codex 的重活，带 Computer Use |
 | — | 你的 Mac | “打开 X”“下一页”这类即时指令不用模型 |
 
-图里的**操作助手**（`alc-input`）是 app 自带的原生小程序，用 Swift 写（`native/alc-input.swift`）：按辅助功能元素点按钮、打字（后台模式下不动你的鼠标），把应用的按钮和输入框列给规划模型，截取目标窗口，拒绝往密码框里输入，留意你连按两次 Esc。它需要“辅助功能”和“屏幕录制”权限。
-
 每个场景一张完整的图：最上面是模型链（谁先收到、谁判断、谁执行、谁检查、谁告诉你），然后是主流程、所有分支、每一步的前提和依赖。点开看：
 
 <details>
@@ -137,6 +135,29 @@
 ![5. 只看不动手（演练 / 引导）](docs/images/scene-rehearse.svg)
 
 </details>
+
+### 操作助手（`alc-input`）
+
+图里的**操作助手**就是 `alc-input`（alc 是 **A**zure **L**ive for **C**odex 的首字母，项目自己的东西都用这个前缀），一个打包在 app 里的 Swift 程序（`native/alc-input.swift`，约 1350 行）。app 把它当子进程启动，每行发一条 JSON 命令（“列出这个应用的元素”“按下 #3”），它每条回一行 JSON。它不是 AppleScript，而是直接调用 macOS 自己的接口。
+
+| 做什么 | 用的系统接口 | 说明 |
+|---|---|---|
+| 读应用的按钮、输入框 | 辅助功能 API（`AXUIElement`） | 和 VoiceOver 读屏用的是同一套接口；规划模型看到的 `#3 button "New Note"` 就来自这里 |
+| 按按钮、填输入框 | 辅助功能 API（`AXUIElementPerformAction` / `SetAttributeValue`） | 按元素操作，从不按屏幕坐标点 |
+| 打字、按快捷键 | Quartz 事件（`CGEvent`，`postToPid`） | 只发给目标应用：在后台做，不动你的鼠标、不切前台 |
+| 截目标窗口 | ScreenCaptureKit | 只截那一个窗口，约 0.15 秒（用 `screencapture` 要 2.8 秒） |
+| 留意连按两次 Esc、你接管 | 只监听的事件钩子（`CGEventTap`） | 只报告“按了 Esc”“有输入”，从不记录按了哪些键；它自己发出的事件会做标记 |
+| 中文输入法下打英文 | Carbon 输入法接口（`TISSelectInputSource`） | 打字时临时切到英文布局，打完切回 |
+| Electron 应用（VS Code、Teams） | `AXManualAccessibility` | 不设这个，它们的元素名单是空的 |
+
+日历、邮件、备忘录、访达、Excel、文本文件的快捷动作是 AppleScript，由主进程用 `osascript` 跑，不经过 `alc-input`。为什么要单独开发它：
+
+- **Electron 调不了这些接口**：主进程是 Node.js；单独一个程序比写 Node 原生模块简单，它崩了也不会拖垮整个 app。
+- **AppleScript 的界面脚本（System Events）不够用**：每读一个属性都是一次 Apple 事件，读一个窗口要好几秒；`keystroke` 只能打进最前面的应用，做不到在后台操作；也不能截窗口、不能监听 Esc。
+- **Codex 自带的 Computer Use 慢**：每一步都要经过模型和审批，5–14 秒；`alc-input` 执行一步是毫秒级——这也是 Skydive 的任务中位 16.5 秒、交给 Codex 常要 1–3 分钟的原因。
+- **最后一道检查要放在动手的地方**：每一步执行前再核对一次，要按的元素还是不是刚才列出来的那个（界面变了就拒绝），是不是密码框（是就拒绝）。
+
+它需要“辅助功能”和“屏幕录制”权限。
 
 更多细节、各条路线和一个语音任务的完整时序：[架构与路由](docs/ARCHITECTURE.md)。
 
