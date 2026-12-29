@@ -12,9 +12,24 @@ A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listen
 
 ![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skydive-excel.png)
 
+## Two functions, one switch
+
+The app does two things, and the **SkyLive** switch is the line between them: whether this app itself operates your other apps.
+
+| | SkyLive off: talk, and Codex does the work | SkyLive on: the app works in your apps |
+|---|---|---|
+| What it is | A real-time call with GPT-Live about what you say, share or show; work on your Mac is handed to Codex | While you talk or type, the app itself works in Mail, Calendar, Finder, Excel, the browser and your editor |
+| Who decides who does it | gpt-live: it answers, or delegates to Codex (typing always goes to Codex) | the app's rules first, then the decision model jev-latest picks one of five ([below](#who-takes-a-request-and-how)) |
+| Who operates your apps | only Codex, with its own Computer Use | the app itself: gpt-realtime, terra or astra decide the steps, the app's helper `alc-input` presses and types; Codex only for heavy work |
+| Speed of a task in an app | often 1–3 minutes (5–14 s a step) | median about 18 s |
+| What you see and control | the conversation and Codex's task card | a capsule at the top: what it is doing, Run / Cancel for what can't be undone, Esc twice stops everything |
+| Good for | questions, explanations, code, commands | getting things done in your apps |
+
+Turning SkyLive on also shares the whole desktop with GPT-Live and holds the desktop so no other agent acts at the same time; that is why the app only acts while it is on.
+
 ## Four ways to use it
 
-**Turn on SkyLive first**: click **SkyLive** at the bottom left, or press your shortcut. It connects GPT-Live, shares the whole desktop, and shows a capsule at the top of the screen with what it is doing; press again to turn it off. Then give it a task in any of the ways below.
+**To have it work in your apps, turn on SkyLive**: click **SkyLive** at the bottom left, or press your shortcut. It connects GPT-Live, shares the whole desktop, and shows a capsule at the top of the screen with what it is doing; press again to turn it off. Then give it a task in any of the ways below.
 
 | | How | Good for |
 |---|---|---|
@@ -97,7 +112,7 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 | `gpt-realtime-2.1` | Azure | In one go, silently: every step from the app's element list in one reply; text only |
 | `gpt-6.1-terra` | Azure | Simple operations in an app (the router's "several steps"): it looks at the screen, writes the next few actions, the Operator runs them |
 | `gpt-6.3-astra` | Azure | Harder operations (the router's "harder steps"): finding an email and using it, two apps, several files at once, editing a file in a project |
-| Codex's own models | Azure, through Codex | Heavy work; Computer Use only to operate an app |
+| Codex's own models | Azure, through Codex | Heavy work; with SkyLive off, also everything done in an app (with Computer Use) |
 
 "The app" below is this app's own code: no model, fixed rules.
 
@@ -105,7 +120,7 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 
 ![Decision map: SkyLive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of five; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
 
-Who takes a request is decided once, up front. With SkyLive off, gpt-live decides: it answers, or hands the work to Codex (typing always goes to Codex). With SkyLive on, the app decides in this order, and the first match wins:
+Who takes a request is decided once, up front. With SkyLive off, gpt-live decides (it answers, or hands the work to Codex; typing always goes to Codex) and the decision model is not asked: the app does not act on its own then. With SkyLive on, the app decides in this order, and the first match wins:
 
 1. **A yes or no while a step waits for you** answers that step.
 2. **You say "in the background", "in bulk" or "just do it"**: Codex.
