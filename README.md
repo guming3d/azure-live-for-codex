@@ -19,13 +19,14 @@ The app does two things, and the **SkyLive** switch is the line between them: wh
 | | SkyLive off: talk, and Codex does the work | SkyLive on: the app works in your apps |
 |---|---|---|
 | What it is | A real-time call with GPT-Live about what you say, share or show; work on your Mac is handed to Codex | While you talk or type, the app itself works in Mail, Calendar, Finder, Excel, the browser and your editor |
+| Voice, camera, screen | all there: start a call at the bottom right, then **+** → Camera, Share window or Share desktop; GPT-Live answers while looking | the call starts and the whole desktop is shared by itself; **+** shows one window or the camera instead |
 | Who decides who does it | gpt-live: it answers, or delegates to Codex (typing always goes to Codex) | the app's rules first, then the decision model jev-latest picks one of five ([below](#who-takes-a-request-and-how)) |
 | Who operates your apps | only Codex, with its own Computer Use | the app itself: gpt-realtime, terra or astra decide the steps, the app's helper `alc-input` presses and types; Codex only for heavy work |
 | Speed of a task in an app | often 1–3 minutes (5–14 s a step) | median about 18 s |
 | What you see and control | the conversation and Codex's task card | a capsule at the top: what it is doing, Run / Cancel for what can't be undone, Esc twice stops everything |
 | Good for | questions, explanations, code, commands | getting things done in your apps |
 
-Turning SkyLive on also shares the whole desktop with GPT-Live and holds the desktop so no other agent acts at the same time; that is why the app only acts while it is on.
+So the line is not voice or screen: both functions talk, look and listen. It is who acts: with SkyLive off the app never touches your apps itself; turning it on holds the desktop (no other agent acts at the same time) and brings the capsule, the confirmations and Esc-twice stop, which is why the app acts only then.
 
 ## Four ways to use it
 
