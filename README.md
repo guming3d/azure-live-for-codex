@@ -94,7 +94,7 @@ Act modes (Settings → Skydive): **Background** (default; doesn't switch the fr
 |---|---|---|
 | `gpt-live-1.2` | Azure | Voice and screen in real time; transcribes, answers, speaks the result. **Client delegation**: no background model in the session, the app decides who does the work |
 | `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, ~0.3 s each: **who takes a request** (the router) and **is it done** (the done check) |
-| `gpt-realtime-2.1` | Azure | One step, silently: picks one action from the app's accessibility list; text only |
+| `gpt-realtime-2.1` | Azure | Done in one reply, silently: all the steps from the app's accessibility list; text only |
 | `gpt-6.1-terra` | Azure | The planner: a few lines per look at the screen |
 | Codex's own models | Azure, through Codex | Heavy work, with Computer Use as the last resort |
 
@@ -111,7 +111,7 @@ With Skydive off, gpt-live decides: it answers, or delegates to Codex (typing al
 | It picks | Who does it | How | If it can't |
 |---|---|---|---|
 | Only an answer | gpt-live-1.2 | Reads the screen and says it | — |
-| One step | gpt-realtime-2.1 | Picks one element from the accessibility list → the Operator presses it → the app checks the window changed; ~1–2 s | → several steps |
+| One step | gpt-realtime-2.1 | Reads the accessibility list (no screenshot) and gives all the steps in one reply (press, type, menu, keys) → the Operator runs them → the app checks the window changed. Silent in between, text only; gpt-live says the result; ~1–2 s | → several steps |
 | Several steps | gpt-6.1-terra | The planner loop: screenshot + numbered elements → up to 6 lines a turn → the gate → the Operator → jev-latest checks it is done | → Codex (handoff, 12 turns / 110 s) |
 | Heavy work | Codex | `codex app-server` with its own models; a screenshot and the open file go along | — |
 
