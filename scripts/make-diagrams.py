@@ -305,13 +305,14 @@ def fit(g, h):
     g.p = [x.replace(f'height="{x.split("height=")[1].split(chr(34))[1]}" rx="18" fill="url(#bg)"', f'height="{h}" rx="18" fill="url(#bg)"') if 'fill="url(#bg)"' in x else x for x in g.p]
 
 
-def deps(g, y, title, rows, c=AZ):
+def deps(g, y, title, rows, c=AZ, heads=None):
     """Prerequisites and dependencies: what the step needs → what happens without it. Returns the y below."""
     h = 52 + 30 * len(rows)
     g.p.append(f'<g filter="url(#sh)"><rect x="40" y="{y}" width="1120" height="{h}" rx="14" fill="#ffffff"/></g>')
     g.text(60, y + 30, title, 15, INK, 800)
-    g.text(330, y + 30, t("需要什么", "What it needs"), 12, MUTED, 700)
-    g.text(760, y + 30, t("没有的话", "Without it"), 12, MUTED, 700)
+    h1, h2 = heads or (t("需要什么", "What it needs"), t("没有的话", "Without it"))
+    g.text(330, y + 30, h1, 12, MUTED, 700)
+    g.text(760, y + 30, h2, 12, MUTED, 700)
     for i, (what, need, without) in enumerate(rows):
         fits(what, 12.5, 255, "deps"); fits(need, 12.5, 420, "deps"); fits(without, 12.5, 380, "deps")
         yy = y + 58 + 30 * i
@@ -320,6 +321,18 @@ def deps(g, y, title, rows, c=AZ):
         g.text(330, yy, need, 12.5, INK)
         g.text(760, yy, without, 12.5, SOFT)
     return y + h + 20
+
+
+HANDOFF = lambda: [
+    (t("你说“交给后台 / 批量”", "You say \"in the background\""), t("应用，不用模型：按字样", "the app, no model: the words"), t("直接交给 Codex", "straight to Codex")),
+    (t("规划模型写 handoff", "The planner writes handoff"), t("gpt-6.1-terra：要读代码、跑命令、长任务", "gpt-6.1-terra: code, commands, long work"), t("带着理由交给 Codex", "to Codex, with its reason")),
+    (t("规划循环到上限", "The loop runs out"), t("应用：12 轮 / 110 秒（总上限 125 秒）", "the app: 12 turns / 110 s (cap 125 s)"), t("没做完的部分交给 Codex", "what is left goes to Codex")),
+    (t("读不到应用 / 规划模型出错", "No app to read / a model error"), t("应用", "the app"), t("交给 Codex", "to Codex")),
+    (t("关掉规划循环时", "With the planner loop off"), t("gpt-realtime-2.1 选“交给后台”，或名单为空", "gpt-realtime-2.1 picks it, or an empty list"), t("交给 Codex", "to Codex")),
+    (t("不在 Skydive 里说话", "Speaking outside Skydive"), t("gpt-live-1.2 自己判断要委托", "gpt-live-1.2 decides to delegate"), t("交给 Codex", "to Codex")),
+    (t("不在 Skydive 里打字", "Typing outside Skydive"), t("应用：直接交", "the app: always"), t("交给 Codex", "to Codex")),
+    (t("Codex 里用不用 Computer Use", "Computer Use inside Codex"), t("Codex 自己的模型：要操作界面才用", "Codex's model: only to operate an app"), t("文件、命令用它自己的工具", "files, commands: its own tools")),
+]
 
 
 def notes_h(items):
@@ -529,6 +542,7 @@ def scene_act():
         (t("做的时候又来一句", "Another request meanwhile"), t("排队；说“停”取消并清空", "queued; \"stop\" clears it"), MUTED),
         (t("你接管（前台模式）", "You take over (foreground)"), t("你一动鼠标键盘\\n正在执行的步骤就停", "you move the mouse or type:\\nthe running step stops"), MUTED),
     ])
+    y = deps(g, y, t("什么时候交给 Codex、谁决定", "When it goes to Codex, and who decides"), HANDOFF(), CX, (t("谁决定、按什么", "Who decides, and how"), t("结果", "Then")))
     y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
         (t("Skydive 开着", "Skydive on"), t("快捷键或托盘打开；辅助功能权限", "shortcut or tray; Accessibility permission"), t("请求按普通对话走（场景 1 / 4）", "requests go the normal way (scene 1 / 4)")),
         (t("① 转文字：gpt-live-1.2", "① Transcribe: gpt-live-1.2"), t("通话开着；打字跳过这一步", "a call is on; typing skips it"), t("打字照样能做", "typing still works")),
@@ -629,6 +643,7 @@ def scene_codex():
         (t("重复的委托", "A repeated delegation"), t("没有新的话\\n并入正在跑的任务", "no new words\\njoins the running task"), MUTED),
         (t("app-server 崩溃", "app-server crashes"), t("自动重启，下一个任务照常\\n只停自己启动的进程", "restarts; the next task runs\\nonly its own process"), MUTED),
     ])
+    y = deps(g, y, t("什么时候交到这里、谁决定", "When work comes here, and who decides"), HANDOFF(), CX, (t("谁决定、按什么", "Who decides, and how"), t("结果", "Then")))
     y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
         (t("Codex CLI", "Codex CLI"), t("装好 codex，配置 Azure provider", "codex installed with an Azure provider"), t("界面提示找不到 Codex", "the window says Codex is missing")),
         (t("Codex 用的模型", "Codex's models"), t("~/.codex 的配置；设置里可选推理强度", "~/.codex; effort chosen in Settings"), t("用 Codex 的默认模型", "Codex's default model")),

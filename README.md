@@ -101,6 +101,20 @@ It answers right away when it can; work in an app is done there and checked befo
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
 
+Which scene a request takes — decided in this order:
+
+| When | Who decides | Scene |
+|---|---|---|
+| Act mode is Rehearse or Guide | the setting | 5 |
+| Skydive off, speaking | gpt-live-1.2: answer it itself, or delegate | 1, or 4 |
+| Skydive off, typing | the app: always Codex | 4 |
+| Skydive on, a fixed phrase ("open X", "next slide") | the app, no model | 2 (instant) |
+| Skydive on, "in the background" / "in bulk" | the app, by the words | 4 |
+| Skydive on, anything else | gpt-6.1-terra in the planner loop: acts, answers, or writes handoff | 2 |
+| A step that can't be undone (send, delete, pay, log in) | the app's checks on the request and on every line | 3 |
+| The planner can't finish (handoff, 12 turns / 110 s, an error) | the planner model or the app | 4 |
+| Inside Codex: Computer Use or its own tools | Codex's own model | 4 |
+
 Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
 
 <details>
