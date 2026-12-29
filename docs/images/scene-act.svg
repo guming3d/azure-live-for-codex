@@ -33,7 +33,7 @@
 <rect x="498" y="100" width="203" height="78" rx="12" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.5"/>
 <text x="510.4" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 谁执行</text>
 <text x="510.4" y="143" font-size="14" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra</text>
-<text x="510.4" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">看截图写一行 → alc-input 执行</text>
+<text x="510.4" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">看截图写一行 → 操作助手执行</text>
 <text x="707.5999999999999" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="728" y="100" width="203" height="78" rx="12" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
 <text x="739.5999999999999" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 谁检查</text>
@@ -99,7 +99,7 @@
 <g filter="url(#sh)"><rect x="720" y="444" width="200" height="150" rx="14" fill="#ffffff"/></g>
 <rect x="720" y="444" width="200" height="6" rx="3" fill="#6d3fd6"/>
 <text x="734" y="476" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">执行</text>
-<text x="734" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">alc-input 按元素</text>
+<text x="734" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">操作助手按元素点</text>
 <text x="734" y="520" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">后台不动鼠标</text>
 <text x="734" y="540" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">或 AppleScript 一步</text>
 <g filter="url(#sh)"><rect x="940" y="444" width="200" height="150" rx="14" fill="#ffffff"/></g>

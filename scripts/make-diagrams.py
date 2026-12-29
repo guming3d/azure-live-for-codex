@@ -333,12 +333,12 @@ def header(g, title, sub):
 
 OVERVIEW = {
     "zh": dict(out="docs/images/architecture.svg", title="Azure Live for Codex 总览", desc="模块和模型的总览；每个场景另有一张图（docs/ARCHITECTURE.md）。",
-               h1="Azure Live for Codex 总览", sub="你和它说话；它直接回答，或在你的应用里做完，或交给本机 Codex。每个场景的细节见下面 A–F 各自的图",
+               h1="Azure Live for Codex 总览", sub="你和它说话；它直接回答，或在你的应用里做完，或交给本机 Codex。每个场景的细节见下面 1–5 各自的图",
                you="你", you_l=["说话、打字", "共享窗口 / 桌面", "听回答"],
                call="实时通话", call_l=["声音和画面 → WebRTC"],
                hub="调度中枢", hub_l=["拼出任务、插话、停止", "撤不回的先问你"],
                sky="Skydive", sky_l=["即时指令、规划循环", "完成检查"],
-               helper="执行器 alc-input", helper_l=["在你的应用里点击、输入", "审过的 AppleScript"],
+               helper="操作助手（alc-input）", helper_l=["app 自带的原生小程序：在你的", "应用里点击、输入、读界面、截图"],
                apps="你的应用", apps_l=["日历、邮件、访达", "Safari、Excel……"],
                azure="Azure OpenAI（你的资源）", ts="TypeSafe（可选）", codex="Codex（本机）",
                m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra", "规划：一行一行写操作"),
@@ -351,12 +351,12 @@ OVERVIEW = {
                call="Live call", call_l=["voice, screen → WebRTC"],
                hub="Hub", hub_l=["tasks, follow-ups, stop", "asks first if irreversible"],
                sky="Skydive", sky_l=["instant commands, planner loop", "done check"],
-               helper="alc-input helper", helper_l=["clicks and types in your apps", "vetted AppleScript"],
+               helper="Operator (alc-input)", helper_l=["the app's native helper: clicks,", "types, reads and captures your apps"],
                apps="Your apps", apps_l=["Calendar, Mail, Finder", "Safari, Excel, …"],
                azure="Azure OpenAI (your resource)", ts="TypeSafe (optional)", codex="Codex (your Mac)",
                m_live=("gpt-live-1.2", "voice, screen, answers"), m_plan=("gpt-6.1-terra", "planner: one line at a time"),
                m_rt=("gpt-realtime-2.1", "Rehearse, Guide: one step"), m_jev=("jev-latest", "decision model: done?"),
-               m_cx=("codex app-server", "heavy work: code, commands"),
+               m_cx=("codex app-server", "heavy work"),
                scenes=["1 Ask", "2 Act in an app", "3 Can't be undone", "4 Heavy work", "5 Show, don't act"]),
 }
 
@@ -489,7 +489,7 @@ def scene_act():
     y = chain(g, 100, [
         (r[0], "gpt-live-1.2", t("把你的话转成文字", "turns your words into text"), AZ),
         (r[1], t("应用（不用模型）", "the app (no model)"), t("即时指令？否则进规划循环", "instant command, or the loop"), OR),
-        (r[2], "gpt-6.1-terra", t("看截图写一行 → alc-input 执行", "one line per look, then runs"), SK),
+        (r[2], "gpt-6.1-terra", t("看截图写一行 → 操作助手执行", "one line per look, then runs"), SK),
         (r[3], "jev-latest", t("拿不准 / 没做完：terra 再看", "unsure: terra looks again"), TS),
         (r[4], "gpt-live-1.2", t("用一句话说结果；胶囊显示", "one sentence; the capsule"), AZ)])
     node(g, 40, y, 200, 140, t("你的请求", "Your request"), [t("说：“明天 11 点和 Sam", "say: \"Coffee with Sam"), t("喝咖啡，加到日历”", "at 11 tomorrow\""), t("或在胶囊里打字", "or type in the capsule")], OR, ORS, icon="chat")
@@ -504,7 +504,7 @@ def scene_act():
         (t("看", "Look"), [t("目标窗口的截图", "the window's screenshot"), t("编号的界面元素", "numbered elements"), t("屏幕文字、菜单", "text on screen, menus")], SK, SKS, None),
         (t("写一行", "Write a line"), [t("click / type / key / open", "click, type, key, open"), t("或一行快捷动作", "or one shortcut action")], SK, SKS, "gpt-6.1-terra"),
         (t("安全关", "Gate"), [t("这一行撤得回吗", "can it be undone?"), t("撤不回 → 场景 3", "no → scene 3"), t("密码框：拒绝", "password field: refused")], OR, ORS, None),
-        (t("执行", "Run"), [t("alc-input 按元素", "alc-input, by element"), t("后台不动鼠标", "your pointer untouched"), t("或 AppleScript 一步", "or one AppleScript step")], SK, SKS, None),
+        (t("执行", "Run"), [t("操作助手按元素点", "the Operator presses"), t("后台不动鼠标", "your pointer untouched"), t("或 AppleScript 一步", "or one AppleScript step")], SK, SKS, None),
         (t("等稳定、看结果", "Settle, look"), [t("界面不再变化", "until it is still"), t("没加载完就等", "waits while it loads"), t("→ 下一轮“看”", "→ the next look")], SK, SKS, None)]
     for (title, lines, c, soft, model), x in zip(cards, xs):
         node(g, x, y2 + 64, 200, 150, title, lines, c, soft, model=model)

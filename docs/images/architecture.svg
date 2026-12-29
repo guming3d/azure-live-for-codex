@@ -19,7 +19,7 @@
 </defs>
 <rect width="1200" height="700" rx="18" fill="url(#bg)"/>
 <text x="40" y="50" font-size="24" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Azure Live for Codex 总览</text>
-<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">你和它说话；它直接回答，或在你的应用里做完，或交给本机 Codex。每个场景的细节见下面 A–F 各自的图</text>
+<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">你和它说话；它直接回答，或在你的应用里做完，或交给本机 Codex。每个场景的细节见下面 1–5 各自的图</text>
 <g filter="url(#sh)"><rect x="40" y="120" width="200" height="130" rx="14" fill="#ffffff"/></g>
 <rect x="40" y="120" width="200" height="6" rx="3" fill="#c26a00"/>
 <path d="M4 5h16v11H9l-5 4z" transform="translate(52,136) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
@@ -57,9 +57,9 @@
 <g filter="url(#sh)"><rect x="312" y="444" width="426" height="110" rx="14" fill="#ffffff"/></g>
 <rect x="312" y="444" width="426" height="6" rx="3" fill="#6d3fd6"/>
 <path d="M13 3L5 13h6l-1 8 8-10h-6z" transform="translate(324,460) scale(0.8333333333333334)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="352" y="476" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">执行器 alc-input</text>
-<text x="326" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">在你的应用里点击、输入</text>
-<text x="326" y="520" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">审过的 AppleScript</text>
+<text x="352" y="476" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">操作助手（alc-input）</text>
+<text x="326" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">app 自带的原生小程序：在你的</text>
+<text x="326" y="520" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用里点击、输入、读界面、截图</text>
 <g filter="url(#sh)"><rect x="810" y="100" width="350" height="300" rx="16" fill="#ffffff"/></g>
 <path d="M810,116 a16,16 0 0 1 16,-16 h318 a16,16 0 0 1 16,16 v28 h-350 z" fill="url(#gaz)"/>
 <path d="M7 18h10a4 4 0 00.6-7.96A6 6 0 006.2 9.1 4.5 4.5 0 007 18z" transform="translate(824,110) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>

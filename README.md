@@ -47,21 +47,15 @@ More things to say: "Put Customer in A1 and Amount in B1", "Sum B4" (the Excel s
 
 More things to type: "Reply to Alice's lunch email and say Friday works" (saved as a draft, asks before sending), "1. Create a Taxes folder in Documents 2. Copy budget.csv from Downloads into it" (done in order; if a step fails it stops and tells you). When it needs confirmation, just type "confirm" or "cancel".
 
-### 🖥️ Share a window / the desktop: let it look at the screen
+### 🖥️ 📷 Share the screen or the camera: let it look and answer
 
 ![Sharing the desktop: asking for the total of this invoice and its most expensive item](docs/images/demo-share.gif)
 
-1. Put what you want to ask about on screen (here an invoice in a browser) and turn on Skydive (the desktop is shared).
+1. Put what you want to ask about on screen (here an invoice in a browser) and turn on Skydive (the desktop is shared). To show just one window: **+** left of the input box → Share window; to show something you hold: **+** → Camera.
 2. Ask: "What is the total of this invoice? Which item is the most expensive?"
-3. It answers while looking at the screen: "The total is 3,845 yuan; the most expensive item is the monitor." (4.7 s, ≈ $0.0065)
+3. It answers while looking: "The total is 3,845 yuan; the most expensive item is the monitor." (4.7 s, ≈ $0.0065)
 
-More things to ask: share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion by voice; "Set debug to true in config.json and save" — it edits the very file in front of you.
-
-### 📷 Turn on the camera: show it things
-
-1. During a call, click **+** left of the input box → **Camera**.
-2. Hold something up to the camera and ask: "What plant is this?", "Read me the phone number on this business card."
-3. GPT-Live talks while it looks; turn it around, move closer, and keep asking.
+Screen, window and camera are only different inputs: GPT-Live answers the same way (scene 1 under [Architecture](#architecture)). More things to ask: "What plant is this?" or "Read me the phone number on this business card" at the camera; share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion.
 
 ### Anything that can't be undone, it asks first
 
@@ -69,7 +63,7 @@ More things to ask: share an editor window and say "Look at this error, don't ch
 |---|---|
 | ![Confirming a purchase](docs/images/skydive-confirm-buy.png) | ![Conversation record](docs/images/conversation-outcomes.png) |
 
-It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you: when it has to log in, it fills in only the user name and leaves the password to you. Everything else runs without a question: reading the screen, clicking, typing, closing a window (the app itself asks before unsaved work is lost); quitting an app asks unless quitting is what you asked for. With Settings → Codex → File access set to Full access, Codex's own commands and file changes stop asking too.
+It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you. Everything else runs without a question — reading the screen, clicking, typing, closing a window. Every branch: scene 3 under [Architecture](#architecture).
 
 > Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names and the project list; the recording script is `scripts/readme-demos.mjs`.
 
@@ -82,14 +76,15 @@ It only acts after you click "Run" or say / type "confirm"; say "cancel" or give
 | Mail | Reply (saved as a draft, asks before sending), flag, mark as read, move to a mailbox |
 | Notes | Create, retitle, append a line, find "the one that mentions tea" |
 | Finder | New folder, copy, move, rename, sort by type, show the path bar |
-| Code editor | Open a file, change a line, replace and save |
+| Code editor | Open a file, change or remove a line, add a line, create a file, replace and save |
 | Safari and other browsers | Open a page, follow a link, fill in a form, go back |
 | System Settings | Dark / light mode, where screenshots are saved, and more |
-| Across apps, reading code or running commands | Handed to Codex on your Mac automatically, with a screenshot and the file you have open |
+| Across apps | Read in one app, act in another: "Put the kickoff from Bob's email on my Work calendar" |
+| Reading code, running commands, long tasks | Handed to Codex on your Mac automatically, with a screenshot and the file you have open |
 
 The app speaks Chinese or English (Settings → General → App language; "System" follows macOS). Voice commands such as "stop", "confirm" and "cancel" are understood in both.
 
-Four act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse), **Foreground**, **Rehearse** (only says what it would do), **Guide** (marks on screen where to click, never clicks for you).
+Four act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse), **Foreground**, **Rehearse** (only says what it would do), **Guide** (marks on screen where to click, never clicks for you; Rehearse and Guide are scene 5).
 
 ## Architecture
 
@@ -105,6 +100,8 @@ It answers right away when it can; work in an app is done there and checked befo
 | `gpt-realtime-2.1` | Azure | Rehearse and Guide modes (and with the planner loop off): one step from the accessibility list |
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
+
+The **Operator** (`alc-input`) in the diagrams is the app's own native helper, written in Swift (`native/alc-input.swift`): it presses buttons and types by accessibility element (in the background without moving your pointer), lists an app's buttons and fields for the planner, captures the target window, refuses password fields, and notices Esc pressed twice. It needs the Accessibility and Screen Recording permissions.
 
 Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
 
@@ -164,7 +161,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` is used only in Rehearse / Guide mode. Optional: export `TYPESAFE_API_KEY` for the decision model of the done check (Settings → Skydive → Planner and done check, where the model, its address and a connection test are).
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` is used only in Rehearse / Guide mode. Optional: export `TYPESAFE_API_KEY` for the decision model of the done check (Settings → Skydive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
 
    ```bash
@@ -182,7 +179,8 @@ npm run check                              # typecheck + unit tests
 npm run dev                                # dev mode
 npm run make                               # package the .app / .dmg (with the Swift helpers)
 npx tsx scripts/e2e-planner-fixture.mts    # planner loop + real model, driving the test app in the background
-node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the 100-case suite (changes test data; read the script's notes first)
+node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free   # after a change: the 26 typical cases (~50 min)
+node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the whole 100-case suite, before a release (3+ hours; changes test data; read the script's notes first)
 ```
 
 Tests touch only their own data: new files are moved to `~/E2E/quarantine` (never deleted); at the end, the apps the tests opened are closed, changed settings are restored, and the Codex threads the tests created are deleted.
@@ -193,6 +191,8 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
 - Pressing Esc twice stops Skydive in any app (including in Calculator, where Esc twice clears the display).
+- The done check's decision model sees text only (the lines that ran and the text on screen), not the screenshot; the planner model looks at the screenshot when it is unsure.
+- Azure's response time varies: the planner model's first token takes 1–4.5 s, so a turn is 2–6 s.
 - Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than the planner model.
 
 ## Documentation
@@ -200,7 +200,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 | Document | Contents |
 |---|---|
 | [`SPEC.md`](SPEC.md) | Requirements and decisions |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, routing, components and end-to-end scripts |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, routing, components and end-to-end scripts (Chinese) |
 | [Test results](docs/TEST-RESULTS.md) | Round-by-round scores and the reason for each case |
 | [`docs/MODEL-CHOICE.md`](docs/MODEL-CHOICE.md) | Model choice (Chinese) |
 | [`docs/IMPLEMENTATION-STATUS.md`](docs/IMPLEMENTATION-STATUS.md) | Verification status of each feature |

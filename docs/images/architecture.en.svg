@@ -57,9 +57,9 @@
 <g filter="url(#sh)"><rect x="312" y="444" width="426" height="110" rx="14" fill="#ffffff"/></g>
 <rect x="312" y="444" width="426" height="6" rx="3" fill="#6d3fd6"/>
 <path d="M13 3L5 13h6l-1 8 8-10h-6z" transform="translate(324,460) scale(0.8333333333333334)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="352" y="476" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">alc-input helper</text>
-<text x="326" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">clicks and types in your apps</text>
-<text x="326" y="520" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">vetted AppleScript</text>
+<text x="352" y="476" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Operator (alc-input)</text>
+<text x="326" y="500" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app's native helper: clicks,</text>
+<text x="326" y="520" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">types, reads and captures your apps</text>
 <g filter="url(#sh)"><rect x="810" y="100" width="350" height="300" rx="16" fill="#ffffff"/></g>
 <path d="M810,116 a16,16 0 0 1 16,-16 h318 a16,16 0 0 1 16,16 v28 h-350 z" fill="url(#gaz)"/>
 <path d="M7 18h10a4 4 0 00.6-7.96A6 6 0 006.2 9.1 4.5 4.5 0 007 18z" transform="translate(824,110) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
@@ -84,7 +84,7 @@
 <path d="M3.5 5h17v14h-17zM7 10l3 2-3 2M12 15h5" transform="translate(824,538) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="858" y="557" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex (your Mac)</text>
 <rect x="830" y="572" width="310" height="38" rx="12" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.45"/>
-<text x="846" y="596" font-size="13" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">codex app-server · heavy work: code, commands</text>
+<text x="846" y="596" font-size="13" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">codex app-server · heavy work</text>
 <path d="M240,200 H312" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M240,200 H312" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
 <path d="M760,200 H830" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
