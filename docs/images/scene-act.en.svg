@@ -123,13 +123,13 @@
 <text x="180" y="594.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Only an answer</text>
 <g filter="url(#sh)"><rect x="340" y="612" width="240" height="96" rx="14" fill="#ffffff"/></g>
 <rect x="340" y="612" width="240" height="6" rx="3" fill="#7a8594"/>
-<text x="354" y="644" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">One step</text>
+<text x="354" y="644" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">In one go</text>
 <text x="354" y="668" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-realtime-2.1 · scene 2</text>
 <text x="354" y="688" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">silent, text only</text>
 <path d="M460,570 V612" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M460,570 V612" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="424" y="580" width="72" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="460" y="594.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">One step</text>
+<rect x="421" y="580" width="79" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="460" y="594.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">In one go</text>
 <g filter="url(#sh)"><rect x="620" y="612" width="240" height="96" rx="14" fill="#ffffff"/></g>
 <rect x="620" y="612" width="240" height="6" rx="3" fill="#6d3fd6"/>
 <text x="634" y="644" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Several steps (this one)</text>
@@ -321,7 +321,7 @@
 <rect x="56" y="1920" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="1938" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Computer Use inside Codex</text>
 <text x="330" y="1938" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex's model: only to operate an app</text>
-<text x="760" y="1938" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">files, commands: its own tools</text>
+<text x="760" y="1938" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">its own file and shell tools</text>
 <g filter="url(#sh)"><rect x="40" y="1982" width="1120" height="352" rx="14" fill="#ffffff"/></g>
 <text x="60" y="2012" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Prerequisites and dependencies</text>
 <text x="330" y="2012" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it needs</text>

@@ -168,7 +168,7 @@
 <rect x="56" y="964" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="982" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Computer Use inside Codex</text>
 <text x="330" y="982" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex's model: only to operate an app</text>
-<text x="760" y="982" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">files, commands: its own tools</text>
+<text x="760" y="982" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">its own file and shell tools</text>
 <g filter="url(#sh)"><rect x="40" y="1026" width="1120" height="262" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1056" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Prerequisites and dependencies</text>
 <text x="330" y="1056" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it needs</text>

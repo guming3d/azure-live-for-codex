@@ -123,13 +123,13 @@
 <text x="180" y="594.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只要回答</text>
 <g filter="url(#sh)"><rect x="340" y="612" width="240" height="96" rx="14" fill="#ffffff"/></g>
 <rect x="340" y="612" width="240" height="6" rx="3" fill="#7a8594"/>
-<text x="354" y="644" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一步</text>
+<text x="354" y="644" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一次做完</text>
 <text x="354" y="668" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-realtime-2.1 · 场景 2</text>
 <text x="354" y="688" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">静默，只输出文字</text>
 <path d="M460,570 V612" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M460,570 V612" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="440" y="580" width="40" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="460" y="594.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一步</text>
+<rect x="428" y="580" width="64" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="460" y="594.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一次做完</text>
 <g filter="url(#sh)"><rect x="620" y="612" width="240" height="96" rx="14" fill="#ffffff"/></g>
 <rect x="620" y="612" width="240" height="6" rx="3" fill="#6d3fd6"/>
 <text x="634" y="644" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">几步 （本图）</text>
@@ -345,7 +345,7 @@
 <rect x="56" y="2142" width="1088" height="26" rx="6" fill="#ffffff"/>
 <text x="66" y="2160" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 规划模型 gpt-6.1-terra</text>
 <text x="330" y="2160" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">同一 Azure 资源上部署，要能读图片</text>
-<text x="760" y="2160" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只能用 gpt-realtime 单步（场景 2）</text>
+<text x="760" y="2160" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只能用 gpt-realtime 一次做完（场景 2）</text>
 <rect x="56" y="2172" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="2190" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 截图</text>
 <text x="330" y="2190" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">屏幕录制权限</text>

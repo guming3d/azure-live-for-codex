@@ -6,15 +6,17 @@
 
 ![Azure Live for Codex 总览](images/architecture.svg)
 
+![决策图：一句话交给谁、怎么做](images/decisions.svg)
+
 每个场景一张完整的图（README 里也有，可点开）：最上面是模型链，然后是主流程、所有分支、前提和依赖。
 
 ### 1. 问问题
 
 ![1. 问问题](images/scene-ask.svg)
 
-### 2. 一步做完（gpt-realtime 静默操作）
+### 2. 一次做完（gpt-realtime 静默操作）
 
-![2. 一步做完](images/scene-realtime.svg)
+![2. 一次做完](images/scene-realtime.svg)
 
 ### 3. 在应用里做事（Skydive）
 
@@ -46,7 +48,7 @@
 | Skydive：不是即时指令 | 路由器：先看规则（`HEAVY`：项目、测试、脚本、git、上网……直接交 Codex），再问决策模型 `jev-latest`（choice 题，四选一：answer / realtime / planner / codex，超时 3 秒）；没有 key 或出错就走规划循环。设置 `skydiveRouter: "planner"` 时不路由，全部走规划循环。日志 `skydive.router`、`skydive.router.escalate` | `src/main/skydive/router.ts`、`actSilently`（`src/main/main.ts`） |
 | Skydive：路由器选“几步” | 规划循环：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
 | Skydive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；中间或没回答时由 `gpt-6.1-terra` 判断；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |
-| Skydive：路由器选“一步” | `gpt-realtime-2.1` 只能从允许的工具里选；返回的每个元素名都必须在名单里，按下前再核对一次；不在名单里、不是点击、执行失败或界面没变化，就往上交给规划循环 | `src/main/skydive/route.ts`、`realtimeAct.ts` |
+| Skydive：路由器选“一次做完” | `gpt-realtime-2.1` 一次回复给出全部步骤（按下、输入、菜单、按键），只能从允许的工具里选；返回的每个元素名都必须在名单里，按下前再核对一次；不在名单里、不是点击、执行失败或界面没变化，就往上交给规划循环 | `src/main/skydive/route.ts`、`realtimeAct.ts` |
 | Skydive：撤不回的操作 | 按下的元素名和请求里有发送、删除、付款、提交、退出、关闭等字样：胶囊显示“执行 / 取消”，超时取消 | `src/main/skydive/gate.ts` |
 | Skydive：名单里没有、但画面上看得见（前台模式） | Live 说“点击 x, y”→ 换算回屏幕坐标 → 先确认那个位置属于目标应用，再点 | `src/main/skydive/directClick.ts`、`native/alc-input.swift` |
 | Skydive：规划循环做不完 / 跨应用 / 要读文件 | 交给预热好的临时执行线程（不进“最近”列表），附截图和打开的文件 | `src/main/skydive/controller.ts` |
@@ -58,7 +60,7 @@
 | 网络短暂断开 | WebRTC `disconnected` 给 6 秒恢复时间 | `src/renderer/live/LiveClient.ts` |
 | `codex app-server` 崩溃 | 自动重启，下一个任务照常执行 | `src/main/codex/appServer.ts` |
 
-### gpt-realtime 单步时（路由器选“一步”，或关掉规划循环），谁来决定走哪条路
+### gpt-realtime 一次做完时（路由器选中，或关掉规划循环），谁来决定走哪条路
 
 **代码先划范围，模型只在范围里选，代码再核对。** `route()` 只看确定的信号——是否在 Skydive 里、输入是语音还是打字、
 共享的是屏幕 / 摄像头 / 没有、当前应用有没有辅助功能名单、焦点能不能输入、操作方式、用户设置、应用能不能自己点——算出这一次允许哪几条路；

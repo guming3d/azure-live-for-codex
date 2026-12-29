@@ -88,36 +88,30 @@ Act modes (Settings → Skydive): **Background** (default; doesn't switch the fr
 
 ## Architecture
 
-![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, Codex, and the router's four directions](docs/images/architecture.en.svg)
+![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
 
 | Model | Where | Role |
 |---|---|---|
-| `gpt-live-1.2` | Azure | Voice and screen in real time; transcribes, answers, speaks the result. **Client delegation**: no background model in the session, the app decides who does the work |
-| `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, ~0.3 s each: **who takes a request** (the router) and **is it done** (the done check) |
-| `gpt-realtime-2.1` | Azure | Done in one reply, silently: all the steps from the app's accessibility list; text only |
+| `gpt-live-1.2` | Azure | Voice and screen in real time: transcribes, answers, says the result. **Client delegation**: no background model in the session; the app decides who does the work |
+| `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, ~0.3 s each: **who takes a request** and **is it done** |
+| `gpt-realtime-2.1` | Azure | In one go, silently: every step from the app's element list in one reply; text only |
 | `gpt-6.1-terra` | Azure | The planner: a few lines per look at the screen |
-| Codex's own models | Azure, through Codex | Heavy work, with Computer Use as the last resort |
+| Codex's own models | Azure, through Codex | Heavy work; Computer Use only to operate an app |
 
-"The app" in the diagrams and tables is this app's own code: no model, fixed rules (fixed phrases, heavy-work words, the checks before anything that can't be undone).
+"The app" below is this app's own code: no model, fixed rules.
 
-### Who takes a request
+### Who takes a request, and how
 
-With Skydive off, gpt-live decides: it answers, or delegates to Codex (typing always goes to Codex). With Skydive on, the app takes every sentence and decides in three steps:
+![Decision map: Skydive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of four; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
 
-1. **A fixed phrase** ("open X", "next slide")? Done at once, no model, ~0.3 s.
-2. **Heavy-work words** (code, tests, scripts, git, the web)? Straight to Codex (the app, no model).
-3. Otherwise **jev-latest picks one of four**:
+With Skydive on, the app decides in order: ② a fixed phrase is done at once (no model, ~0.3 s); ③ heavy-work words go straight to Codex; ④ everything else goes to jev-latest, which picks one of four:
 
-| It picks | Who does it | How | If it can't |
-|---|---|---|---|
-| Only an answer | gpt-live-1.2 | Reads the screen and says it | — |
-| One step | gpt-realtime-2.1 | Reads the accessibility list (no screenshot) and gives all the steps in one reply (press, type, menu, keys) → the Operator runs them → the app checks the window changed. Silent in between, text only; gpt-live says the result; ~1–2 s | → several steps |
-| Several steps | gpt-6.1-terra | The planner loop: screenshot + numbered elements → up to 6 lines a turn → the gate → the Operator → jev-latest checks it is done | → Codex (handoff, 12 turns / 110 s) |
-| Heavy work | Codex | `codex app-server` with its own models; a screenshot and the open file go along | — |
+- **An answer** → gpt-live answers from what it sees and hears.
+- **In one go** → gpt-realtime gives all the steps from the element list in one reply, silently; the Operator runs them (~1–2 s). If it can't, the planner loop takes over.
+- **Several steps** → the terra planner loop looks, writes, runs and checks until it is done; if it can't finish, Codex.
+- **Heavy work** → Codex on your Mac.
 
-In every direction, a step that can't be undone (send, delete, pay, log in) stops and asks you first. Without the decision model's key, step 3 always picks several steps. Measured on its own (model only): the router picks right for 95.0 % of 141 labelled sentences, 93.3 % of 30 held out, median 0.28 s.
-
-Each direction in full — the model chain, the flow, every branch and what each step depends on:
+Whatever the direction, a step that can't be undone stops and asks you first, and gpt-live tells you the result. With Skydive off, gpt-live decides by itself (⑧). Each direction in full — every branch, and what each step depends on:
 
 <details>
 <summary><b>1. Ask</b> — gpt-live-1.2 answers from your voice, the shared screen or the camera</summary>
@@ -127,14 +121,14 @@ Each direction in full — the model chain, the flow, every branch and what each
 </details>
 
 <details>
-<summary><b>2. Done in one step</b> — gpt-realtime-2.1 picks one element, the Operator presses it; fails → the planner loop</summary>
+<summary><b>2. In one go</b> — gpt-realtime-2.1 gives every step from the element list in one reply; it fails → the planner loop</summary>
 
-![2. Done in one step](docs/images/scene-realtime.en.svg)
+![2. In one go](docs/images/scene-realtime.en.svg)
 
 </details>
 
 <details>
-<summary><b>3. Act in an app</b> — gpt-6.1-terra line by line, jev-latest checks it is done; can't finish → Codex</summary>
+<summary><b>3. Act in an app</b> — gpt-6.1-terra looks and writes a few lines a turn, jev-latest checks it is done; can't finish → Codex</summary>
 
 ![3. Act in an app](docs/images/scene-act.en.svg)
 
@@ -171,7 +165,7 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.9.0**, each case counted by its latest result:
+On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Results of **0.2.9.0**, each case counted by its latest result; the router added in 0.2.10.0 has not been run in the app yet:
 
 | | Result |
 |---|---|
