@@ -36,7 +36,7 @@ So the line is not voice or screen: both functions talk, look and listen. It is 
 |---|---|---|
 | 🎙️ **Speak** | Just talk | Hands on the keyboard, talking while you work; interrupt any time |
 | ⌨️ **Type** | Type in the input box at the bottom, press Return | Quiet places, longer instructions, step-by-step lists |
-| 🖥️ **Share a window / the desktop** | The desktop is shared while SkyLive is on; to show just one window: **+** left of the input box → Share window | Let it answer, check and act while looking at your screen |
+| 🖥️ **Share a window / the desktop** | In a call, **+** left of the input box → Share window or Share desktop (SkyLive on shares the whole desktop by itself) | Let it answer, check and act while looking at your screen |
 | 📷 **Turn on the camera** | During a call, **+** → Camera | Show it something you are holding |
 
 The demos below were recorded with the app in Chinese; the English lines are translations of what was said or typed.
@@ -47,7 +47,7 @@ The demos below were recorded with the app in Chinese; the English lines are tra
 
 1. Open the document to write in (here an empty TextEdit document) and turn on SkyLive.
 2. Say: "In this document write: weekly meeting tomorrow at 10 a.m. in the third-floor meeting room, please bring this week's progress."
-3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (15 s, planner model ≈ $0.014).
+3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (15 s, terra ≈ $0.014).
 
 > The voice in the recording is macOS synthesized Mandarin used as the microphone input; the GIF has no sound.
 
@@ -59,7 +59,7 @@ More things to say: "Put Customer in A1 and Amount in B1", "Sum B4" (the Excel s
 
 1. Open the folder to tidy (here a demo folder on the Desktop) and turn on SkyLive.
 2. Type in the input box at the bottom: "Put the photos in this folder into a new folder called Photos", press Return.
-3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (8.6 s, ≈ $0.013).
+3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (8.6 s, ≈ $0.013; recorded before the router: several files at once now go to gpt-6.3-astra, which costs more).
 
 More things to type: "Reply to Alice's lunch email and say Friday works" (saved as a draft, asks before sending), "1. Create a Taxes folder in Documents 2. Copy budget.csv from Downloads into it" (done in order; if a step fails it stops and tells you). When it needs confirmation, just type "confirm" or "cancel".
 
@@ -67,7 +67,7 @@ More things to type: "Reply to Alice's lunch email and say Friday works" (saved 
 
 ![Sharing the desktop: asking for the total of this invoice and its most expensive item](docs/images/demo-share.gif)
 
-1. Put what you want to ask about on screen (here an invoice in a browser) and turn on SkyLive (the desktop is shared). To show just one window: **+** left of the input box → Share window; to show something you hold: **+** → Camera.
+1. Put what you want to ask about on screen (here an invoice in a browser), start a call and share it: **+** left of the input box → Share desktop or Share window; to show something you hold: **+** → Camera. A question needs no SkyLive (with SkyLive on, the desktop is shared by itself).
 2. Ask: "What is the total of this invoice? Which item is the most expensive?"
 3. It answers while looking: "The total is 3,845 yuan; the most expensive item is the monitor." (4.7 s, ≈ $0.0065)
 
@@ -108,8 +108,8 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 
 | Model | Where | Role |
 |---|---|---|
-| `gpt-live-1.2` | Azure | Voice and screen in real time: transcribes, answers, says the result. **Client delegation**: no background model in the session; the app decides who does the work |
-| `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, ~0.3 s each: **who takes a request** and **is it done** |
+| `gpt-live-1.2` | Azure | Voice and screen in real time: transcribes, answers, says the result. **Client delegation**: no background model in the session; GPT-Live only signals a hand-off and the app takes it from there |
+| `jev-latest` (decision model, optional) | TypeSafe | With SkyLive on, two decisions, text only, ~0.3 s each: **who takes a request** and **is it done** |
 | `gpt-realtime-2.1` | Azure | In one go, silently: every step from the app's element list in one reply; text only |
 | `gpt-6.1-terra` | Azure | Simple operations in an app (the router's "several steps"): it looks at the screen, writes the next few actions, the Operator runs them |
 | `gpt-6.3-astra` | Azure | Harder operations (the router's "harder steps"): finding an email and using it, two apps, several files at once, editing a file in a project |
@@ -133,7 +133,7 @@ Who takes a request is decided once, up front. With SkyLive off, gpt-live decide
 | It picks | Who does it | For |
 |---|---|---|
 | An answer | gpt-live | what it can see or hear: it says the answer, nothing is pressed |
-| In one go | gpt-realtime | a few actions the element list settles at once: every step in one reply, silently (~1–2 s) |
+| In one go | gpt-realtime | an action (or a few) on what is visible in the app in front: every step in one reply, silently (~1–2 s) |
 | Several steps | gpt-6.1-terra | simple operations with a known target: an event, a note, one email, a setting, one file |
 | Harder steps | gpt-6.3-astra | finding an email and using what it says, two apps, several files at once, editing a file in a project |
 | Heavy work | Codex | code, commands, long work |
@@ -182,12 +182,12 @@ Each direction in full — every branch, and what each step depends on:
 | What | Result |
 |---|---|
 | The router alone (model only, no desktop; `scripts/router-eval`) | Five ways: 89.9 % of 148 labelled requests, 94.1 % of 34 held out, median 0.29 s a decision; "harder steps" 17 of 18 and 3 of 3; the misses mostly send a simple request to astra (7). Four ways, before: 94.6 % / 94.1 %. Rules alone 62.2 % / 35.3 %; terra as the router 82.3 % (four ways, the first 141), 1.4 s |
-| A wider gpt-realtime description ("a few actions in one go") | 92.6 % / 94.1 %: worse, so the original stays. jev already sends most requests of a few actions on what is on screen to gpt-realtime (22 of 23) |
+| A wider gpt-realtime description ("a few actions in one go", four ways) | 92.6 % / 94.1 %: worse, so the original stays. jev already sends most requests of a few actions on what is on screen to gpt-realtime (22 of 23) |
 | A gpt-realtime decision, in the app (logs) | median 0.78 s, p90 1.16 s (1,285 decisions) |
 | A terra turn, in the app (logs) | median 3.2 s (first token 2.7 s), p90 5.0 s (1,732 turns); a request is done in a median 2 turns, 12.5 s |
 | gpt-live saying a result it is handed | first audio after 1.6 s (1.2–1.8) |
 
-So the steps in between are silent in every direction and only the result is spoken. Several steps stay with terra: the time goes into terra's turns (~3 s each), and speaking its result adds about 1.6 s.
+So the steps in between are silent in every direction and only the result is spoken: the time goes into the turns of the model doing the work (terra ~3 s each), and speaking the result adds about 1.6 s.
 
 ### The Operator (`alc-input`)
 
@@ -206,19 +206,19 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.10.2**, each case counted by its latest result:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.11.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
 | Pass (96 scored cases) | **96 / 96** |
-| Time of a passing case | median **17.8 s**, p90 57 s |
+| Time of a passing case | median **17.4 s**, p90 49 s |
 | Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
 | Questions it did not need to ask | **1**: typing a command into Terminal |
-| Cases handed to Codex | 5 / 96 |
+| Cases handed to Codex | 4 / 96 |
 | By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 16/16 |
-| The router, in the app | 37 requests: 33 to terra, 4 to gpt-realtime (1 sent up a level); a decision takes a median 0.50 s (at most 0.65 s) |
+| The router, in the app | 45 requests: 35 to terra, 6 to gpt-6.3-astra, 4 to gpt-realtime (1 sent up a level); a decision takes a median 0.50 s (at most 0.73 s) |
 
-safari-002 (a follow-up while the first page is opening) passes for the first time. 26 of the 96 cases ran on 0.2.10.x (the typical set and safari-002); the other 70 count from 0.2.9.0 and 0.2.8.0. Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation). Still slow: finder-005 (move the photos from a full Downloads) passes, but through Codex in about 170 s.
+safari-002 (a follow-up while the first page is opening) passes for the first time. finder-005 (move the photos from a full Downloads) took terra 160–190 s and Codex; routed to gpt-6.3-astra it passes in 36 s. 28 of the 96 cases ran on 0.2.10.x–0.2.11.0 (the typical set, safari-002, and 5 cases of the harder kinds on astra); the other 68 count from 0.2.9.0 and 0.2.8.0. Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation).
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 
@@ -242,7 +242,7 @@ npm run check                              # typecheck + unit tests
 npm run dev                                # dev mode
 npm run make                               # package the .app / .dmg (with the Swift helpers)
 npx tsx scripts/e2e-planner-fixture.mts    # planner loop + real model, driving the test app in the background
-node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free   # after a change: the 26 typical cases (~50 min)
+node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free   # after a change: the 26 typical cases (~1 hour)
 node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the whole 100-case suite, before a release (3+ hours; changes test data; read the script's notes first)
 ```
 
@@ -254,9 +254,10 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
 - Pressing Esc twice stops SkyLive in any app (including in Calculator, where Esc twice clears the display).
-- The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the planner model looks at the screenshot, and when it confirms a task is done, that stands.
-- Azure's response time varies: the planner model's first token takes 1–4.5 s, so a turn is 2–6 s.
-- Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than the planner model.
+- The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the model doing the work (terra or astra) looks at the screenshot, and when it confirms a task is done, that stands.
+- Azure's response time varies: terra's first token takes 1–4.5 s, so a turn is 2–6 s.
+- gpt-6.3-astra costs about 8 times terra per token: a harder request is about $0.13–0.17 on astra, a simple one $0.01–0.04 on terra.
+- Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than terra.
 
 ## Documentation
 

@@ -284,19 +284,20 @@ moved and listed all three photos: the decision model's "clearly not" now gives 
 (A run reported earlier as gpt-6.3-astra was in fact gpt-6.2-sol: the suite reuses a running app, which still had sol
 loaded.)
 
-## Standing — 0.2.10.2, each case by its latest result (2026-12-29)
+## Standing — 0.2.11.0, each case by its latest result (2026-12-29)
 
 Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
-set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 26 of the 96 ran on 0.2.10.x, the
-other 70 on 0.2.9.0 and 0.2.8.0. The README shows this table.
+set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 28 of the 96 ran on 0.2.10.x–0.2.11.0,
+the other 68 on 0.2.9.0 and 0.2.8.0. The README shows this table.
 
 | | |
 |---|---|
 | Pass (96 scored) | **96/96** |
-| Median time of a pass | 17.8 s (p90 57 s) |
+| Median time of a pass | 17.4 s (p90 49 s) |
 | Confirm cases | 14/14 |
-| Went to Codex | 5/96 (editor-004, finder-005, mail-002, safari-008, settings-007) |
+| Went to Codex | 4/96 (editor-004, mail-002, safari-008, settings-007) |
 | Over-asks | 1 (multi-011, typing a command into Terminal) |
+| The router, in the app | 45 requests: terra 35, gpt-6.3-astra 6, gpt-realtime 4 (1 escalated); median 0.50 s, at most 0.73 s |
 
 By app: mail 15/15, multi 10/10, settings 9/9, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1, editor 10/10,
 Safari 16/16.
