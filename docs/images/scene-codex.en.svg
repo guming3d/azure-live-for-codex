@@ -142,8 +142,8 @@
 <text x="330" y="772" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app, no model: the words</text>
 <text x="760" y="772" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">straight to Codex</text>
 <rect x="56" y="784" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="802" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The planner writes handoff</text>
-<text x="330" y="802" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra: code, commands, long work</text>
+<text x="66" y="802" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra hand off</text>
+<text x="330" y="802" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra: code, commands, long work</text>
 <text x="760" y="802" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">to Codex, with its reason</text>
 <rect x="56" y="814" width="1088" height="26" rx="6" fill="#ffffff"/>
 <text x="66" y="832" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The loop runs out</text>

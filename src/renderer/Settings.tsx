@@ -240,31 +240,31 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title={tr("快速操作", "Fast actions")} desc={tr("需要“辅助功能”权限：应用直接点击和输入，不经过 Codex", "Needs the Accessibility permission: the app clicks and types directly, without Codex")}><Switch label={tr("快速操作", "Fast actions")} checked={st.skydiveDirectClick} onChange={(v) => save({ skydiveDirectClick: v })} /></Row>
           <Row title={tr("移动鼠标时暂停 Codex 的操作", "Pause Codex when you move the mouse")} desc={tr("实验性：分不清是你还是 Codex 的工具在移动指针，可能误停", "Experimental: it can't tell whether you or Codex's tools moved the pointer, so it may stop by mistake")}><Switch label={tr("移动鼠标时暂停", "Pause on mouse move")} checked={st.skydiveMouseTakeover} onChange={(v) => save({ skydiveMouseTakeover: v })} /></Row>
         </Section>
-        <Section title={tr("规划与完成检查", "Planner and done check")}>
-          <Row title={tr("规划模型", "Planner model")} desc={tr("每一轮看截图和界面元素、一行一行写出操作（Azure 上的部署名，要支持图片）", "Looks at the screenshot and the elements each turn and writes the steps line by line (an Azure deployment name; it must take images)")}>
+        <Section title={tr("边看边做与完成检查", "Look and act, and the done check")}>
+          <Row title={tr("简单操作用", "Simple steps use")} desc={tr("简单的几步由它边看边做：每一轮看截图和界面元素，写出接下来的几个动作（Azure 上的部署名，要支持图片）", "It does simple steps by looking and acting: each turn it looks at the screenshot and the elements and writes the next few actions (an Azure deployment name; it must take images)")}>
             <input className="sinput" value={st.skydivePlannerModel} placeholder="gpt-6.1-terra" onChange={(e) => save({ skydivePlannerModel: e.target.value.trim() })} />
           </Row>
           <Row title={tr("难一点的请求用", "Harder requests use")} desc={tr("路由器判断要多想几步的：读应用里的数据再动手、跨两个应用、一次处理几个文件、改项目里的文件（Azure 上的部署名，要支持图片）", "What the router sees needs more thought: reading an app's data and acting on it, two apps, several files, editing a project file (an Azure deployment name; it must take images)")}>
             <input className="sinput" value={st.skydiveStrongModel} placeholder="gpt-6.3-astra" onChange={(e) => save({ skydiveStrongModel: e.target.value.trim() })} />
           </Row>
           <Row title={tr("谁来接一句话", "Who takes a request")} desc={st.skydiveRouter === "planner"
-            ? tr("每一句都交给规划循环（gpt-6.1-terra）", "Every request goes to the planner loop (gpt-6.1-terra)")
+            ? tr("每一句都交给 terra 边看边做", "Every request goes to terra, looking and acting")
             : !s.env.hasDeciderKey
-              ? tr("没有找到决策模型的密钥：只用规则判断，其余都交给规划循环", "No decision model key: rules only, the rest goes to the planner loop")
-              : tr("先用规则，再由决策模型选：gpt-live 回答 / gpt-realtime 一步做完 / 规划循环 / Codex；做不完就往上交一级", "Rules, then the decision model picks: gpt-live answers / gpt-realtime in one step / the planner loop / Codex; what can't be finished goes one level up")}>
+              ? tr("没有找到决策模型的密钥：只用规则判断，其余都交给 terra", "No decision model key: rules only, the rest goes to terra")
+              : tr("先用规则，再由决策模型五选一：gpt-live 回答 / gpt-realtime 一次做完 / terra 简单几步 / astra 难的几步 / Codex；做不完就往下交", "Rules, then the decision model picks one of five: gpt-live answers / gpt-realtime in one go / terra simple steps / astra harder steps / Codex; what can't be finished goes one level up")}>
             <select className="sselect" value={st.skydiveRouter ?? "auto"} onChange={(e) => save({ skydiveRouter: e.target.value as Settings["skydiveRouter"] })}>
               <option value="auto">{tr("自动（推荐）", "Auto (recommended)")}</option>
-              <option value="planner">{tr("总是规划循环", "Always the planner loop")}</option>
+              <option value="planner">{tr("总是交给 terra", "Always terra")}</option>
             </select>
           </Row>
           <Row title={tr("完成检查", "Done check")} desc={st.skydiveDoneCheck === "off"
-            ? tr("关闭：规划模型说做完了就算做完了", "Off: when the planner says done, it counts as done")
+            ? tr("关闭：terra / astra 说做完了就算做完了", "Off: when terra or astra says done, it counts as done")
             : st.skydiveDoneCheck === "decider" && !s.env.hasDeciderKey
-              ? tr("没有找到决策模型的密钥（环境变量 TYPESAFE_API_KEY），现在只用规划模型检查", "No decision model key found (the TYPESAFE_API_KEY environment variable): only the planner model checks for now")
+              ? tr("没有找到决策模型的密钥（环境变量 TYPESAFE_API_KEY），现在只用正在做的模型检查", "No decision model key found (the TYPESAFE_API_KEY environment variable): only the model doing it checks for now")
               : tr("说“做完了”之前，对照执行过的步骤、结果和屏幕再看一遍；缺了什么就回去补", "Before \"done\" is believed, the steps that ran, their results and the screen are checked again; anything missing is done next")}>
             <select className="sselect" value={st.skydiveDoneCheck} onChange={(e) => save({ skydiveDoneCheck: e.target.value as Settings["skydiveDoneCheck"] })}>
-              <option value="decider">{tr("先用决策模型，拿不准再用规划模型（推荐）", "Decision model first, the planner model when unclear (recommended)")}</option>
-              <option value="model">{tr("只用规划模型", "The planner model only")}</option>
+              <option value="decider">{tr("先用决策模型，拿不准再由正在做的模型看截图（推荐）", "Decision model first, then the model doing it looks when unclear (recommended)")}</option>
+              <option value="model">{tr("只用正在做的模型", "The model doing it only")}</option>
               <option value="off">{tr("关闭", "Off")}</option>
             </select>
           </Row>
@@ -346,7 +346,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
           <Row title="GPT-Live" desc={tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time")} />
           <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />
-          <Row title={tr("规划模型（SkyLive）", "Planner model (SkyLive)")} desc={tr("你的请求文字、正在操作的应用窗口的截图、它的界面元素和屏幕文字（不含密码框内容）、该应用的备注；开了完成检查时，这些和执行过的步骤会再发一次", "The text of your request, a screenshot of the window being operated, its elements and on-screen text (never password field contents), that app's notes; with the done check on, these and the steps that ran are sent once more")} />
+          <Row title={tr("terra / astra（SkyLive）", "terra / astra (SkyLive)")} desc={tr("你的请求文字、正在操作的应用窗口的截图、它的界面元素和屏幕文字（不含密码框内容）、该应用的备注；开了完成检查时，这些和执行过的步骤会再发一次", "The text of your request, a screenshot of the window being operated, its elements and on-screen text (never password field contents), that app's notes; with the done check on, these and the steps that ran are sent once more")} />
           <Row title="Codex" desc={tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
         <Section title={tr("发给 TypeSafe 的内容", "Sent to TypeSafe")}>

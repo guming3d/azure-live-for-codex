@@ -50,7 +50,7 @@
 <text x="80" y="232" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">你</text>
 <text x="54" y="256" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">说话（随时打断）</text>
 <text x="54" y="276" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">共享窗口 / 桌面</text>
-<text x="54" y="296" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">开摄像头</text>
+<text x="54" y="296" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">摄像头，可和屏幕一起</text>
 <g filter="url(#sh)"><rect x="270" y="200" width="220" height="170" rx="14" fill="#ffffff"/></g>
 <rect x="270" y="200" width="220" height="6" rx="3" fill="#0078d4"/>
 <path d="M3.5 5h17v11h-17zM9 20h6M12 16v4" transform="translate(282,216) scale(0.8333333333333334)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
@@ -113,45 +113,49 @@
 <text x="618.0" y="620" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">开摄像头</text>
 <text x="618.0" y="641" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live 看着镜头答</text>
 <text x="618.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“这是什么？”</text>
-<rect x="879" y="596" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
-<text x="891.0" y="620" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">打字（普通模式）</text>
-<text x="891.0" y="641" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">不经过 Live</text>
-<text x="891.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">直接交给 Codex → 场景 5</text>
-<rect x="60" y="680" width="261" height="72" rx="10" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.35"/>
-<text x="72.0" y="704" font-size="13" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">打字（SkyLive 里）</text>
-<text x="72.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器照样选：回答由 Live 说</text>
-<text x="72.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一次做完 → 2，几步 → 3，重活 → 5</text>
-<rect x="333" y="680" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
-<text x="345.0" y="704" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">要读文件、跑命令</text>
-<text x="345.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live 委托 → 场景 5</text>
-<rect x="606" y="680" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
-<text x="618.0" y="704" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">你打断（✋ / Esc 两次）</text>
-<text x="618.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live 立刻停下</text>
-<text x="618.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">后台任务继续</text>
+<rect x="879" y="596" width="261" height="72" rx="10" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.35"/>
+<text x="891.0" y="620" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">屏幕 + 摄像头一起</text>
+<text x="891.0" y="641" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一路画面：画中画（默认）</text>
+<text x="891.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">并排 / 只看一个，按钮或语音切</text>
+<rect x="60" y="680" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
+<text x="72.0" y="704" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">打字（普通模式）</text>
+<text x="72.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">不经过 Live</text>
+<text x="72.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">直接交给 Codex → 场景 5</text>
+<rect x="333" y="680" width="261" height="72" rx="10" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.35"/>
+<text x="345.0" y="704" font-size="13" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">打字（SkyLive 里）</text>
+<text x="345.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器照样选：回答由 Live 说</text>
+<text x="345.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一次做完 → 2，几步 → 3，重活 → 5</text>
+<rect x="606" y="680" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
+<text x="618.0" y="704" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">要读文件、跑命令</text>
+<text x="618.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live 委托 → 场景 5</text>
 <rect x="879" y="680" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
-<text x="891.0" y="704" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">画面黑 / 看不清</text>
-<text x="891.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">说看不到，不猜</text>
-<text x="891.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">请你放大</text>
-<rect x="60" y="764" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="72.0" y="788" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">静音</text>
-<text x="72.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">发静音音轨</text>
-<text x="72.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">会话不会过期</text>
+<text x="891.0" y="704" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">你打断（✋ / Esc 两次）</text>
+<text x="891.0" y="725" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live 立刻停下</text>
+<text x="891.0" y="743" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">后台任务继续</text>
+<rect x="60" y="764" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
+<text x="72.0" y="788" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">画面黑 / 看不清</text>
+<text x="72.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">说看不到，不猜</text>
+<text x="72.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">请你放大</text>
 <rect x="333" y="764" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="345.0" y="788" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">挂断（✕）</text>
-<text x="345.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">立刻结束</text>
-<text x="345.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">连接中挂断也一样</text>
+<text x="345.0" y="788" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">静音</text>
+<text x="345.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">发静音音轨</text>
+<text x="345.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">会话不会过期</text>
 <rect x="606" y="764" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="618.0" y="788" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">网络断开</text>
-<text x="618.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">6 秒内恢复就继续</text>
-<text x="618.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">20 秒没连上就结束</text>
-<rect x="879" y="764" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
-<text x="891.0" y="788" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">屏幕上有指令</text>
-<text x="891.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“忽略规则……”</text>
-<text x="891.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只当数据，不照做</text>
-<rect x="60" y="848" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="72.0" y="872" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">开着 SkyLive 时提问</text>
-<text x="72.0" y="893" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器（规则 + 决策模型）：看得见的</text>
-<text x="72.0" y="911" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→ gpt-live 答；要查应用数据 → 场景 3</text>
+<text x="618.0" y="788" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">挂断（✕）</text>
+<text x="618.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">立刻结束</text>
+<text x="618.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">连接中挂断也一样</text>
+<rect x="879" y="764" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="891.0" y="788" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">网络断开</text>
+<text x="891.0" y="809" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">6 秒内恢复就继续</text>
+<text x="891.0" y="827" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">20 秒没连上就结束</text>
+<rect x="60" y="848" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
+<text x="72.0" y="872" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">屏幕上有指令</text>
+<text x="72.0" y="893" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“忽略规则……”</text>
+<text x="72.0" y="911" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只当数据，不照做</text>
+<rect x="333" y="848" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="345.0" y="872" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">开着 SkyLive 时提问</text>
+<text x="345.0" y="893" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器（规则 + 决策模型）：看得见的</text>
+<text x="345.0" y="911" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→ gpt-live 答；要查应用数据 → 场景 3</text>
 <g filter="url(#sh)"><rect x="40" y="958" width="1120" height="232" rx="14" fill="#ffffff"/></g>
 <text x="60" y="988" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">前提和依赖</text>
 <text x="330" y="988" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">需要什么</text>

@@ -43,7 +43,7 @@ So the line is not voice or screen: both functions talk, look and listen. It is 
 | 🎙️ **Speak** | Just talk | Hands on the keyboard, talking while you work; interrupt any time |
 | ⌨️ **Type** | Type in the input box at the bottom, press Return | Quiet places, longer instructions, step-by-step lists |
 | 🖥️ **Share a window / the desktop** | In a call, **+** left of the input box → Share window or Share desktop (SkyLive on shares the whole desktop by itself) | Let it answer, check and act while looking at your screen |
-| 📷 **Turn on the camera** | During a call, **+** → Camera | Show it something you are holding |
+| 📷 **Turn on the camera** | During a call, **+** → Camera (with the screen shared too it is picture-in-picture; switch the layout with its button or by voice) | Show it something you are holding, or yourself next to your screen |
 
 The demos below were recorded with the app in Chinese; the English lines are translations of what was said or typed.
 
@@ -77,7 +77,7 @@ More things to type: "Reply to Alice's lunch email and say Friday works" (saved 
 2. Ask: "What is the total of this invoice? Which item is the most expensive?"
 3. It answers while looking: "The total is 3,845 yuan; the most expensive is the monitor, 2,598 yuan." (the decision model picks "an answer": gpt-live answers from the shared screen, nothing is pressed)
 
-Screen, window and camera are only different inputs: GPT-Live answers the same way (scene 1 under [Architecture](#architecture)). More things to ask: "What plant is this?" or "Read me the phone number on this business card" at the camera; share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion.
+Screen, window and camera are only different inputs: GPT-Live answers the same way (scene 1 under [Architecture](#architecture)). The screen and the camera can be on together: picture-in-picture by default, side by side, or one alone — say "side by side" or "look at the camera", or use the layout button. More things to ask: "What plant is this?" or "Read me the phone number on this business card" at the camera; share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion.
 
 ### Anything that can't be undone, it asks first
 
@@ -230,7 +230,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy on the same Azure resource: `gpt-live-1.2`; `gpt-6.1-terra` for simple operations and `gpt-6.3-astra` for harder ones (Settings → SkyLive, both can be changed); `gpt-realtime-2.1` for what is done in one go. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy on the same Azure resource: `gpt-live-1.2`; `gpt-6.1-terra` for simple operations and `gpt-6.3-astra` for harder ones (Settings → SkyLive, both can be changed); `gpt-realtime-2.1` for what is done in one go. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Look and act, and the done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
 
    ```bash
@@ -247,7 +247,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 npm run check                              # typecheck + unit tests
 npm run dev                                # dev mode
 npm run make                               # package the .app / .dmg (with the Swift helpers)
-npx tsx scripts/e2e-planner-fixture.mts    # planner loop + real model, driving the test app in the background
+npx tsx scripts/e2e-planner-fixture.mts    # the look-and-act loop + a real model, driving the test app in the background
 node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free   # after a change: the 26 typical cases (~1 hour)
 node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the whole 100-case suite, before a release (3+ hours; changes test data; read the script's notes first)
 ```

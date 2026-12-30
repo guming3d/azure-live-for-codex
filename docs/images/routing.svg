@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1190" width="1200" height="1190" role="img">
-<title>一句话进来之后走哪条路</title><desc>五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一次做完约 1–2 秒；SkyLive 规划循环中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + jev-latest）选路线。</desc>
+<title>一句话进来之后走哪条路</title><desc>五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一次做完约 1–2 秒；SkyLive 边看边做中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + jev-latest）选路线。</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -90,7 +90,7 @@
 <path class="flow" d="M60,536 H80" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
 <circle cx="119.0" cy="527.0" r="20.28" fill="#f2edff"/>
 <path d="M5 3.5l13 7.2-5.6 1.6 3.4 6.2-2.6 1.4-3.4-6.2L5.5 17.5z" transform="translate(106,514) scale(1.0833333333333333)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="150" y="526" font-size="18" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">C. SkyLive 规划循环</text>
+<text x="150" y="526" font-size="18" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">C. SkyLive 边看边做</text>
 <text x="150" y="548" font-size="13" font-weight="400" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">在当前应用里一步一步做</text>
 <rect x="430" y="510" width="259" height="38" rx="19" fill="#f2edff"/>
 <text x="445" y="535" font-size="14" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“在 A1 输入客户，B1 输入金额……”</text>
@@ -177,7 +177,7 @@
 <text x="581.62" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">界面变了吗</text>
 <path d="M114,948 H651.62" stroke="#7a8594" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" fill="none"/>
 <circle class="dot" r="6" fill="#7a8594" stroke="#ffffff" stroke-width="2"><animateMotion dur="2.4000000000000004s" repeatCount="indefinite" path="M114,948 H651.62" keyPoints="0;0;1;1" keyTimes="0;0.000;0.667;1" calcMode="linear"/><animate attributeName="opacity" dur="2.4000000000000004s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.000;0.000;0.667;0.668;1"/></circle>
-<text x="106" y="968" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做不成（不在名单里、要好几步、点了没反应）就交给规划循环 C；C 也做不完再交给 Codex D</text>
+<text x="106" y="968" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做不成（不在名单里、要好几步、点了没反应）就交给边看边做 C；C 也做不完再交给 Codex D</text>
 <g filter="url(#sh)"><rect x="40" y="1004" width="1130" height="148" rx="16" fill="#ffffff"/></g>
 <circle cx="70.0" cy="1032.0" r="18.72" fill="#e8f3fc"/>
 <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(58,1020) scale(1.0)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>

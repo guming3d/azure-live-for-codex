@@ -142,15 +142,15 @@
 <text x="330" y="772" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用，不用模型：按字样</text>
 <text x="760" y="772" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">直接交给 Codex</text>
 <rect x="56" y="784" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="802" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划模型写 handoff</text>
-<text x="330" y="802" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra：要读代码、跑命令、长任务</text>
+<text x="66" y="802" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra 写 handoff</text>
+<text x="330" y="802" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra：要读代码、跑命令、长任务</text>
 <text x="760" y="802" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">带着理由交给 Codex</text>
 <rect x="56" y="814" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="832" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划循环到上限</text>
+<text x="66" y="832" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">边看边做到上限</text>
 <text x="330" y="832" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用：12 轮 / 110 秒（总上限 125 秒）</text>
 <text x="760" y="832" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">没做完的部分交给 Codex</text>
 <rect x="56" y="844" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="862" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">读不到应用 / 规划模型出错</text>
+<text x="66" y="862" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">读不到应用 / 模型出错</text>
 <text x="330" y="862" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用</text>
 <text x="760" y="862" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给 Codex</text>
 <rect x="56" y="874" width="1088" height="26" rx="6" fill="#ffffff"/>

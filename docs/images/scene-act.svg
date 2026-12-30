@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 2500" width="1200" height="2500" role="img">
-<title>场景 3：在应用里做事</title><desc>gpt-live 转文字，应用接过整句；即时指令直接做，其余由 gpt-6.1-terra 一行一行做，jev-latest 检查，gpt-live 告诉你。</desc>
+<title>场景 3：在应用里做事</title><desc>gpt-live 转文字，应用接过整句；即时指令直接做，其余由 terra（难的用 astra）边看边做，jev-latest 检查，gpt-live 告诉你。</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -31,7 +31,7 @@
 <text x="243.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">固定说法？谁来接</text>
 <text x="402.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="422" y="100" width="165" height="78" rx="12" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.5"/>
-<text x="434.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 谁计划</text>
+<text x="434.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 谁定动作</text>
 <text x="434.0" y="143" font-size="14" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra</text>
 <text x="434.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">写几行；难的用 astra</text>
 <text x="593.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
@@ -42,7 +42,7 @@
 <text x="784.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="804" y="100" width="165" height="78" rx="12" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
 <text x="816.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑤ 谁检查</text>
-<text x="816.0" y="143" font-size="14" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest → terra</text>
+<text x="816.0" y="143" font-size="14" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev → 做的模型</text>
 <text x="816.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做完了吗</text>
 <text x="975.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="995" y="100" width="165" height="78" rx="12" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
@@ -157,7 +157,7 @@
 <g filter="url(#sh)"><rect x="40" y="770" width="1120" height="440" rx="16" fill="#ffffff"/></g>
 <path d="M40,786 a16,16 0 0 1 16,-16 h1088 a16,16 0 0 1 16,16 v28 h-1120 z" fill="url(#gsk)"/>
 <path d="M5 3.5l13 7.2-5.6 1.6 3.4 6.2-2.6 1.4-3.4-6.2L5.5 17.5z" transform="translate(54,780) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="88" y="799" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划循环（路由器选“几步”时）</text>
+<text x="88" y="799" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">边看边做（路由器选“几步”或“难的几步”时）</text>
 <g filter="url(#sh)"><rect x="60" y="834" width="200" height="150" rx="14" fill="#ffffff"/></g>
 <rect x="60" y="834" width="200" height="6" rx="3" fill="#6d3fd6"/>
 <text x="74" y="866" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">看</text>
@@ -170,7 +170,7 @@
 <text x="294" y="890" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">click / type / key / open</text>
 <text x="294" y="910" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">或一行快捷动作</text>
 <rect x="294" y="952" width="112" height="22" rx="11" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.45"/>
-<text x="305" y="967.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra</text>
+<text x="305" y="967.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra</text>
 <g filter="url(#sh)"><rect x="500" y="834" width="200" height="150" rx="14" fill="#ffffff"/></g>
 <rect x="500" y="834" width="200" height="6" rx="3" fill="#c26a00"/>
 <text x="514" y="866" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">安全关</text>
@@ -200,7 +200,7 @@
 <g filter="url(#sh)"><polygon points="640,1010.0 780.0,1060 640,1110.0 500.0,1060" fill="#ffffff"/></g>
 <polygon points="640,1010.0 780.0,1060 640,1110.0 500.0,1060" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="640" y="1058" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">写了 done？做完了吗？</text>
-<text x="640" y="1076" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest → terra</text>
+<text x="640" y="1076" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev → terra / astra</text>
 <path d="M1040,984 V1060 H780" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M1040,984 V1060 H780" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
 <path d="M500,1060 H160 V984" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
@@ -218,7 +218,7 @@
 <g filter="url(#sh)"><rect x="60" y="1130" width="360" height="66" rx="14" fill="#ffffff"/></g>
 <rect x="60" y="1130" width="360" height="6" rx="3" fill="#13804c"/>
 <text x="74" y="1162" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做不完 → 交给 Codex（场景 5）</text>
-<text x="74" y="1186" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra 写 handoff，或 12 轮 / 110 秒到了</text>
+<text x="74" y="1186" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra 写 handoff，或 12 轮 / 110 秒到了</text>
 <path d="M220,1060 V1130" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M220,1060 V1130" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
 <g filter="url(#sh)"><rect x="820" y="1130" width="320" height="66" rx="14" fill="#ffffff"/></g>
@@ -238,7 +238,7 @@
 <rect x="40" y="1230" width="1120" height="6" rx="3" fill="#6d3fd6"/>
 <path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" transform="translate(52,1246) scale(0.8333333333333334)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="80" y="1262" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一句话怎么变成操作（不是先写好整个计划：边看边写，每轮最多 6 行）</text>
-<text x="54" y="1286" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">① terra 写一行命令：press #3　→　② 应用解析并过安全关：{"press":"New Note"}　→　③ 操作助手调辅助功能“按下”那个按钮</text>
+<text x="54" y="1286" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">① terra / astra 写一行命令：press #3　→　② 应用解析并过安全关：{"press":"New Note"}　→　③ 操作助手调辅助功能“按下”那个按钮</text>
 <text x="54" y="1306" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">快捷动作也一样：script {"do":"calendar.add", …} → 应用生成审过的 AppleScript → osascript 运行</text>
 <g filter="url(#sh)"><rect x="40" y="1346" width="1120" height="304" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1376" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">所有分支</text>
@@ -274,7 +274,7 @@
 <text x="891.0" y="1521" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">拒绝输入，请你自己输</text>
 <rect x="60" y="1560" width="261" height="72" rx="10" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.35"/>
 <text x="72.0" y="1584" font-size="13" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">检查：没做完</text>
-<text x="72.0" y="1605" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra 说出缺什么</text>
+<text x="72.0" y="1605" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">正在做的模型说出缺什么</text>
 <text x="72.0" y="1623" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">回去补，最多两次</text>
 <rect x="333" y="1560" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
 <text x="345.0" y="1584" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">时间到（12 轮 / 110 秒）</text>
@@ -295,15 +295,15 @@
 <text x="330" y="1728" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用，不用模型：按字样</text>
 <text x="760" y="1728" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">直接交给 Codex</text>
 <rect x="56" y="1740" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="1758" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划模型写 handoff</text>
-<text x="330" y="1758" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra：要读代码、跑命令、长任务</text>
+<text x="66" y="1758" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra 写 handoff</text>
+<text x="330" y="1758" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra：要读代码、跑命令、长任务</text>
 <text x="760" y="1758" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">带着理由交给 Codex</text>
 <rect x="56" y="1770" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="1788" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划循环到上限</text>
+<text x="66" y="1788" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">边看边做到上限</text>
 <text x="330" y="1788" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用：12 轮 / 110 秒（总上限 125 秒）</text>
 <text x="760" y="1788" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">没做完的部分交给 Codex</text>
 <rect x="56" y="1800" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="1818" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">读不到应用 / 规划模型出错</text>
+<text x="66" y="1818" font-size="12.5" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">读不到应用 / 模型出错</text>
 <text x="330" y="1818" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">应用</text>
 <text x="760" y="1818" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给 Codex</text>
 <rect x="56" y="1830" width="1088" height="26" rx="6" fill="#ffffff"/>
@@ -341,9 +341,9 @@
 <rect x="56" y="2112" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="2130" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② 即时指令</text>
 <text x="330" y="2130" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">设置 → SkyLive → 快速操作打开</text>
-<text x="760" y="2130" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">全部走规划循环</text>
+<text x="760" y="2130" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">全部走边看边做</text>
 <rect x="56" y="2142" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="2160" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 规划模型 gpt-6.1-terra</text>
+<text x="66" y="2160" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 边看边做：terra / astra</text>
 <text x="330" y="2160" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">同一 Azure 资源上部署，要能读图片</text>
 <text x="760" y="2160" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只能用 gpt-realtime 一次做完（场景 2）</text>
 <rect x="56" y="2172" width="1088" height="26" rx="6" fill="#f6f8fb"/>
@@ -357,10 +357,10 @@
 <rect x="56" y="2232" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="2250" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 检查：jev-latest</text>
 <text x="330" y="2250" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">TYPESAFE_API_KEY；设置里选“先用决策模型”</text>
-<text x="760" y="2250" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只用 terra 检查</text>
+<text x="760" y="2250" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只用正在做的模型检查</text>
 <rect x="56" y="2262" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="2280" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 检查：terra</text>
-<text x="330" y="2280" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划模型本身</text>
+<text x="66" y="2280" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 检查：terra / astra</text>
+<text x="330" y="2280" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">正在做的模型本身</text>
 <text x="760" y="2280" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">设置成“关闭”就不检查</text>
 <rect x="56" y="2292" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="2310" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给 Codex</text>
@@ -369,9 +369,9 @@
 <g filter="url(#sh)"><rect x="40" y="2354" width="1120" height="126" rx="14" fill="#ffffff"/></g>
 <text x="60" y="2384" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">要点</text>
 <circle cx="66" cy="2409" r="4" fill="#6d3fd6"/>
-<text x="80" y="2414" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划模型每轮拿到：目标窗口截图、带编号的元素（#3 button "New Note"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。</text>
+<text x="80" y="2414" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra 每轮拿到：目标窗口截图、带编号的元素（#3 button "New Note"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。</text>
 <circle cx="66" cy="2435" r="4" fill="#6d3fd6"/>
-<text x="80" y="2440" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完；否则由规划模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。</text>
+<text x="80" y="2440" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完；否则由正在做的模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。</text>
 <circle cx="66" cy="2461" r="4" fill="#6d3fd6"/>
-<text x="80" y="2466" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">实测（0.2.8.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17 秒；交给 Codex 10 题；完成检查多数由 jev 在 0.4–0.6 秒内放行。</text>
+<text x="80" y="2466" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">实测（0.2.13.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17.4 秒；交给 Codex 4 题；难的几步交给 astra 后，挑出的 8 道全过。</text>
 </svg>
