@@ -27,7 +27,9 @@ export function windowsFileSettings(appDir: string): NodeJS.ProcessEnv {
     }
     const data = parseEnv(readFileSync(file, "utf8"));
     const allowed = ["AZURE_OPENAI_API_KEY", "AZURE_DECISION_ENDPOINT", "AZURE_DECISION_DEPLOYMENT",
-      "AZURE_DECISION_MIN_CONFIDENCE", "AZURE_DECISION_TIMEOUT_MS", "AZURE_DECISION_AUTH"];
+      "AZURE_DECISION_MIN_CONFIDENCE", "AZURE_DECISION_TIMEOUT_MS", "AZURE_DECISION_AUTH",
+      "AZURE_SKYDIVE_REALTIME_DEPLOYMENT", "AZURE_SKYDIVE_REALTIME_TIMEOUT_MS",
+      "AZURE_SKYDIVE_COMPLEX_PLANNER", "AZURE_DECISION_MIN_COMPLETION", "AZURE_DECISION_COMPLETION_TIMEOUT_MS"];
     return Object.fromEntries(allowed.filter(key => data[key]?.trim()).map(key => [key, data[key]!.trim()]));
   } catch {
     return {};

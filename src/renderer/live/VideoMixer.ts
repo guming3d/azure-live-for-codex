@@ -2,6 +2,10 @@
 // between camera, a window and the desktop only changes what is drawn. Switching the sender between
 // tracks of very different sizes left Azure answering from the previous source (verified 2026-12-22:
 // window -> desktop kept reporting the window's content). Also the base for picture-in-picture.
+import { DEFAULT_LAYOUT, type LayoutState } from "../../shared/layout";
+
+type Box = { x: number; y: number; w: number; h: number };
+
 export class VideoMixer {
   readonly width: number;
   readonly height: number;
@@ -11,6 +15,10 @@ export class VideoMixer {
   private timer: ReturnType<typeof setInterval> | null = null;
   private out: MediaStreamTrack | null = null;
   private source: MediaStreamTrack | null = null;
+  /** The camera, drawn with the screen by the layout (picture-in-picture, side by side or alone). */
+  private cam: MediaStreamTrack | null = null;
+  private camVideo: HTMLVideoElement;
+  private layout: LayoutState = DEFAULT_LAYOUT;
   private probe = document.createElement("canvas");
   private lastProbe = 0;
   private darkSince = 0;
@@ -30,6 +38,29 @@ export class VideoMixer {
     this.video = document.createElement("video");
     this.video.muted = true;
     this.video.playsInline = true;
+    this.camVideo = document.createElement("video");
+    this.camVideo.muted = true;
+    this.camVideo.playsInline = true;
+  }
+
+  /** The camera next to the shared screen (null: none). With no screen it is drawn alone. */
+  async setCamera(track: MediaStreamTrack | null): Promise<void> {
+    this.cam = track;
+    this.camVideo.srcObject = track ? new MediaStream([track]) : null;
+    if (track) await this.camVideo.play().catch(() => undefined);
+    if (this.cam !== track) return;
+    if (!this.timer && (this.source || this.cam)) this.timer = setInterval(() => this.draw(), Math.round(1000 / this.fps));
+    this.draw();
+  }
+
+  setLayout(l: LayoutState): void {
+    this.layout = l;
+    this.draw();
+  }
+
+  /** The screen fills the whole frame (so a point GPT-Live names in the frame is a point on the screen). */
+  get screenFillsFrame(): boolean {
+    return Boolean(this.source) && (!this.cam || this.layout.main === "screen" && this.layout.layout !== "side");
   }
 
   /** The constant output track; created on first use. */
@@ -48,6 +79,7 @@ export class VideoMixer {
     }
     this.video.srcObject = new MediaStream([source]);
     await this.video.play().catch(() => undefined);
+    if (this.source !== source) return;
     // setInterval keeps drawing while the window is in the background (rAF would pause).
     if (!this.timer) this.timer = setInterval(() => this.draw(), Math.round(1000 / this.fps));
     this.draw();
@@ -68,6 +100,17 @@ export class VideoMixer {
     return [d[0]!, d[1]!, d[2]!];
   }
 
+  /** A small JPEG of the picture GPT-Live receives, for the capsule's preview (the capsule is another window). */
+  snapshot(width = 320): string | null {
+    if (!this.source && !this.cam) return null;
+    const c = this.probe2 ??= document.createElement("canvas");
+    c.width = width;
+    c.height = Math.round(width * this.height / this.width);
+    c.getContext("2d")!.drawImage(this.canvas, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.6);
+  }
+  private probe2: HTMLCanvasElement | null = null;
+
   get maskCount(): number {
     return this.masks.length;
   }
@@ -75,6 +118,9 @@ export class VideoMixer {
   /** Stop drawing; the caller detaches the output track from the sender so no frames are sent. */
   clear(): void {
     this.source = null;
+    this.cam = null;
+    this.layout = DEFAULT_LAYOUT;
+    this.camVideo.srcObject = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.video.srcObject = null;
@@ -89,18 +135,51 @@ export class VideoMixer {
   }
 
   private draw(): void {
-    const v = this.video;
     this.ctx.fillStyle = "#000";
     this.ctx.fillRect(0, 0, this.width, this.height);
-    if (!this.source || v.readyState < 2 || !v.videoWidth) return;
-    const scale = Math.min(this.width / v.videoWidth, this.height / v.videoHeight);
-    const w = v.videoWidth * scale;
-    const h = v.videoHeight * scale;
-    const ox = (this.width - w) / 2, oy = (this.height - h) / 2;
-    this.ctx.drawImage(v, ox, oy, w, h);
-    this.checkBlack(v);
-    this.ctx.fillStyle = "#000";
-    for (const m of this.masks) this.ctx.fillRect(ox + m.x * w, oy + m.y * h, m.w * w, m.h * h);
+    const scr = this.source && this.video.readyState >= 2 && this.video.videoWidth ? this.video : null;
+    const cam = this.cam && this.camVideo.readyState >= 2 && this.camVideo.videoWidth ? this.camVideo : null;
+    if (!scr && !cam) return;
+    const W = this.width, H = this.height;
+    const full = { x: 0, y: 0, w: W, h: H };
+    // Where each goes: one alone fills the frame; together, by the layout.
+    let scrBox: Box | null = null, camBox: Box | null = null, inset: "screen" | "camera" | null = null;
+    // Never reveal a hidden source while the visible track is loading or has stopped.
+    if (this.layout.layout === "single") { if (this.layout.main === "screen") scrBox = full; else camBox = full; }
+    else if (scr && !cam) scrBox = full;
+    else if (cam && !scr) camBox = full;
+    else if (this.layout.layout === "side") { scrBox = { x: 0, y: 0, w: W / 2, h: H }; camBox = { x: W / 2, y: 0, w: W / 2, h: H }; }
+    else {
+      // Picture-in-picture: the main one fills the frame, the other is a window bottom right, 28 % wide.
+      const small = this.layout.main === "screen" ? cam! : scr!;
+      const iw = Math.min(W * 0.28, H * 0.4 * small.videoWidth / small.videoHeight), ih = iw * (small.videoHeight / small.videoWidth);
+      const box = { x: W - iw - 16, y: H - ih - 16, w: iw, h: ih };
+      if (this.layout.main === "screen") { scrBox = full; camBox = box; inset = "camera"; } else { camBox = full; scrBox = box; inset = "screen"; }
+    }
+    const paint = (v: HTMLVideoElement, b: Box, masks: boolean) => {
+      const scale = Math.min(b.w / v.videoWidth, b.h / v.videoHeight);
+      const w = v.videoWidth * scale, h = v.videoHeight * scale;
+      const ox = b.x + (b.w - w) / 2, oy = b.y + (b.h - h) / 2;
+      this.ctx.drawImage(v, ox, oy, w, h);
+      if (masks) {
+        this.ctx.fillStyle = "#000";
+        for (const m of this.masks) this.ctx.fillRect(ox + m.x * w, oy + m.y * h, m.w * w, m.h * h);
+      }
+      return { x: ox, y: oy, w, h };
+    };
+    // The inset last, with a white edge, so it reads as a window over the picture.
+    const order: ("screen" | "camera")[] = inset === "screen" ? ["camera", "screen"] : ["screen", "camera"];
+    for (const which of order) {
+      const v = which === "screen" ? scr : cam, b = which === "screen" ? scrBox : camBox;
+      if (!v || !b) continue;
+      const drawn = paint(v, b, which === "screen");
+      if (which === inset) {
+        this.ctx.strokeStyle = "#fff";
+        this.ctx.lineWidth = 3;
+        this.ctx.strokeRect(drawn.x - 1.5, drawn.y - 1.5, drawn.w + 3, drawn.h + 3);
+      }
+    }
+    if (scr && scrBox) this.checkBlack(scr);
   }
 
   /** Sample the source about once a second; macOS hands back black frames for windows it cannot

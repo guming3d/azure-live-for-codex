@@ -1,5 +1,10 @@
 {
   "deployment": "Decision-1.1",
   "minConfidence": 0.7,
-  "timeoutMs": 15000
+  "timeoutMs": 15000,
+  "complexPlanner": "gpt-6.3-astra",
+  "realtimeDeployment": "gpt-realtime-2.1",
+  "realtimeTimeoutMs": 10000,
+  "minCompletion": 0.85,
+  "completionTimeoutMs": 8000
 }

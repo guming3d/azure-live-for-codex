@@ -13,8 +13,13 @@ const PATHS: Record<string, string> = {
   camera: "M3.5 8a2 2 0 012-2h7a2 2 0 012 2v8a2 2 0 01-2 2h-7a2 2 0 01-2-2zM14.5 10.5l6-3v9l-6-3",
   window: "M3.5 5.5h17v13h-17zM3.5 9h17",
   monitor: "M3.5 5h17v11h-17zM9 20h6M12 16v4",
+  layout: "M3.5 5h17v14h-17zM12.5 12.5h6v5h-6z",
+  "layout-side": "M3.5 5h17v14h-17zM12 5v14",
+  "layout-pip-camera": "M3.5 5h17v14h-17zM12.5 12.5h6v5h-6zM8 10.5a2 2 0 1 0 0.01 0M5 16.5c.6-2 5.4-2 6 0",
   stop: "M7 7h10v10H7z",
   mic: "M12 3.5a3 3 0 013 3v5a3 3 0 01-6 0v-5a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v3.5",
+  // Muted / off: the same shape with a slash across it (it only turned red, owner 2026-12-30).
+  "camera-off": "M3.5 8a2 2 0 012-2h7a2 2 0 012 2v8a2 2 0 01-2 2h-7a2 2 0 01-2-2zM14.5 10.5l6-3v9l-6-3M3 4l17 16",
   "mic-off": "M15 10V6.5a3 3 0 00-5.6-1.5M9 9v2.5a3 3 0 004.7 2.5M6 11a6 6 0 009.5 4.9M18 11a6 6 0 01-.5 2.4M12 17v3.5M4 4l16 16",
   waveform: "M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3",
   "arrow-up": "M12 19V5M6 11l6-6 6 6",

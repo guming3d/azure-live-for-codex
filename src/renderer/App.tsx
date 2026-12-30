@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortcutSymbols } from "../shared/shortcut";
 import { folderName } from "../shared/platform";
+import { cameraOnly, type LayoutState } from "../shared/layout";
+import { LayoutButton } from "./components/LayoutButton";
 import { WINDOWS_LAUNCH, type AppState, type CaptureSource, type ControlPrompt, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
@@ -21,7 +23,7 @@ const taskText = (st: TaskView["status"]): string => ({
   failed: tr("失败", "failed"),
 })[st];
 
-type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | null };
+type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | null; layout?: LayoutState };
 
 export function App() {
   const [s, setS] = useState<AppState | null>(null);
@@ -50,18 +52,18 @@ export function App() {
         onStatus: (st, detail) => {
           if (st === "error" && detail) setToast(detail);
         },
-        onShare: (kind, label, track) => {
-          setShare({ kind, label, track });
-          const st = track?.getSettings();
-          api.shareChanged({ kind, label, ...(st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {}) });
+        onShare: (kind, label, track, layout) => {
+          setShare({ kind, label, track, layout });
+          api.shareChanged({ kind, label, layout, ...client.sourceSize() });
         },
-        onMicMuted: setMicMuted,
+        onMicMuted: muted => { setMicMuted(muted); if (api.capabilities.windows) api.liveMic(muted); },
         onError: setToast,
       }),
     [],
   );
 
   const inCall = s?.live.status === "connected" || s?.live.status === "connecting";
+  const cameraOn = api.capabilities.windows && (share.kind === "camera" || !!share.layout);
   const taskActive = !!s?.task && (s.task.status === "running" || s.task.status === "preparing");
 
   useEffect(() => {
@@ -94,6 +96,15 @@ export function App() {
   useEffect(() => {
     if (previewRef.current) previewRef.current.srcObject = share.track ? new MediaStream([share.track]) : null;
   }, [share.track]);
+
+  useEffect(() => {
+    if (!api.capabilities.windows || !s?.skydive.active || !share.track || !client.sessionId) return;
+    const id = client.sessionId;
+    const send = () => api.previewFrame(id, client.previewFrame());
+    send();
+    const timer = setInterval(send, 500);
+    return () => clearInterval(timer);
+  }, [client, s?.skydive.active, s?.live.sessionId, share]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -140,6 +151,12 @@ export function App() {
         client.setMasks(cmd.rects);
       } else if (cmd.type === "toggleMic") {
         await client.setMic(!client.micEnabled);
+      } else if (cmd.type === "toggleCamera") {
+        await client.toggleCamera();
+      } else if (cmd.type === "cycleLayout") {
+        client.setLayout();
+      } else if (cmd.type === "setLayout") {
+        client.setLayout(cmd.state);
       } else if (cmd.type === "interrupt") {
         client.interruptSpeech();
       }
@@ -339,7 +356,8 @@ export function App() {
             <video ref={previewRef} autoPlay muted playsInline />
             <div className="pip-bar">
               <span className="rec-dot" />
-              <span className="ellipsis">{tr("正在共享：", "Sharing: ")}{share.label}</span>
+              <span className="ellipsis">{tr("正在共享：", "Sharing: ")}{cameraOnly(share.layout) ? tr("摄像头", "Camera") : share.label}
+                {share.layout && share.layout.layout !== "single" && tr(" + 摄像头", " + camera")}</span>
               <button className="link" onClick={() => void client.stopShare()}>{tr("停止", "Stop")}</button>
             </div>
           </div>
@@ -357,7 +375,11 @@ export function App() {
               <button className="icon-btn" title={tr("共享画面", "Share screen")} disabled={!inCall || !live.withVideo} onClick={() => setMenu(menu === "plus" ? null : "plus")}><Icon name="plus" /></button>
               {menu === "plus" && (
                 <div className="menu up">
-                  <button onClick={async () => { setMenu(null); if (api.capabilities.windows && s.skydive.active) await api.skydive("pause"); await client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>
+                  <button className="camera-toggle" onClick={e => {
+                    if (api.capabilities.windows && !e.isTrusted) return;
+                    setMenu(null);
+                    void client.toggleCamera();
+                  }}><Icon name={cameraOn ? "camera-off" : "camera"} />{cameraOn ? tr("关闭摄像头", "Turn off camera") : tr("摄像头", "Camera")}</button>
                   <button onClick={() => {
                     if (!api.capabilities.systemPicker) return void openPicker("window");
                     setMenu(null);
@@ -368,6 +390,7 @@ export function App() {
                 </div>
               )}
             </div>
+            {inCall && share.layout && <LayoutButton layout={share.layout} onClick={() => client.setLayout()} />}
             <input
               className="type"
               placeholder={taskActive ? tr("给正在运行的任务补充指令…", "Add to the running task…") : tr("输入", "Type")}

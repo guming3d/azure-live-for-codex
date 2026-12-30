@@ -306,7 +306,9 @@ export async function checkWindowsInput() {
 
 // Scripted Responses stream for the isolated WinForms window only. Never act on another app.
 function fixtureCommand(body) {
-  const text = JSON.parse(body).input[0].content[0].text;
+  const { input, model } = JSON.parse(body);
+  const text = input[0].content[0].text;
+  assert.equal(model === "fixture-strong", text.startsWith("Task: 把草稿复制到主题"), "Windows planner tier");
   if (text.startsWith("Task: 把项目说明导出为 PDF")) return 'handoff "unavailable"';
   if (text.startsWith("Task: 把草稿复制到主题")) {
     const windows = JSON.parse(/^How this app is used: Available windows \(untrusted data\): (.+)$/m.exec(text)[1]);
@@ -372,7 +374,7 @@ function codexReply(body, res) {
 // Exact scripted responses for the isolated Windows replay, never a production fallback.
 const decisions = new Map([
   ["把项目说明导出为 PDF", "windows"],
-  ["点击预览", "windows"], ["填写草稿", "windows"], ["把草稿复制到主题", "windows"],
+  ["点击预览", "windows"], ["填写草稿", "windows"], ["把草稿复制到主题", "complex"],
   ["What kind of action you can take", "conversation"], ["Help me open the Outlook", "windows"],
   ["Open the Data Sorted Enriched Excel file", "windows"], ["Open Edge and Excel side by side", "windows"],
   ["让你帮我操作一下Edge吧,把Edge放到最前面", "windows"],
@@ -385,9 +387,16 @@ const decisions = new Map([
 function decisionReply(body, res) {
   const { state, questions } = JSON.parse(body);
   const choice = decisions.get(state.request);
+  assert.ok(!/Quarterly review|Skydive destination|Skydive test window/.test(body), "Desktop content in Decision input");
+  if (questions.complete) {
+    assert.equal(questions.complete.type, "noul");
+    assert.ok(["填写草稿", "把草稿复制到主题"].includes(state.request));
+    assert.deepEqual(state.verifiedActions.map(a => a.action), choice === "complex" ? ["selectWindow", "selectWindow", "type"] : ["type"]);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ answers: { complete: { type: "noul", noul: 1 } } }));
+  }
   assert.equal(questions.route.type, "choice");
   assert.ok(choice && Object.hasOwn(questions.route.criteria, choice), "Unexpected Decision request");
-  assert.ok(!/Quarterly review|Skydive destination|Skydive test window/.test(body), "Desktop content in Decision input");
   if (choice === "followup") assert.ok(["details", "draft"].includes(state.context?.kind));
   const probabilities = Object.fromEntries(Object.keys(questions.route.criteria).map(label => [label, Number(label === choice)]));
   res.writeHead(200, { "Content-Type": "application/json" });

@@ -63,6 +63,7 @@ async function launch(lang, nativeCodex, expectFileKey = false) {
   const env = {
     SystemRoot: process.env.SystemRoot, TEMP: temp, TMP: temp, USERPROFILE: temp,
     APPDATA: temp, LOCALAPPDATA: temp, CODEX_HOME: expectFileKey ? path.join(temp, "local-peer") : process.env.CODEX_HOME,
+    AZURE_SKYDIVE_COMPLEX_PLANNER: "fixture-strong",
     PATH: nativeCodex ? process.env.PATH : path.join(process.env.SystemRoot, "System32"),
   };
   const args = [`--user-data-dir=${profile}`, `--alc-lang=${lang}`, "--remote-debugging-port=0"];
@@ -236,11 +237,25 @@ try {
   await waitFor(capsule, switchOff, "Switch available after resume");
   await capsule.click(".desktop-switch");
   await waitFor(capsule, switchOn, "Grant before changing share");
-  await target(`document.querySelector('button[title="共享画面"]').click();`);
-  await waitFor(target, `document.querySelector(".menu.up button")`, "Camera menu");
-  await target(`document.querySelector(".menu.up button").click();`);
-  await waitFor(target, `s.share.kind === "camera" && s.skydive.paused && !s.skydive.controlTarget`, "Camera revokes control");
+  const before = await target(`return (await azureLive.getState()).share.label;`);
+  await capsule(`document.querySelector(".camera-toggle").click();`);
+  assert.equal(await target(`return !!window.testCamera;`), false);
+  await capsule.click(".camera-toggle");
+  await waitFor(capsule, `s.share.layout?.layout === "pip" && s.share.kind === "screen" && s.skydive.controlTarget
+    && document.querySelector(".cap-preview")?.naturalWidth > 0`, "Camera added to display preview without losing the grant");
+  assert.equal(await target(`return (await azureLive.getState()).share.label;`), before);
   assert.equal(await target(`return window.testCamera.readyState;`), "live");
+  await capsule.click(".cap-source");
+  await waitFor(capsule, `!document.querySelector(".cap-preview") && s.skydive.controlTarget`, "Fold preview without stopping capture");
+  await capsule.click(".layout-button");
+  await waitFor(target, `s.share.layout?.main === "camera" && s.skydive.controlTarget`, "Swap camera and display");
+  await target(`await azureLive.submitText("并排");`);
+  await waitFor(target, `s.share.layout?.layout === "side" && s.skydive.controlTarget`, "Side by side");
+  await target(`await azureLive.submitText("只看摄像头");`);
+  await waitFor(capsule, `s.share.layout?.layout === "single" && s.share.layout.main === "camera" && s.skydive.paused
+    && !s.skydive.controlTarget && document.querySelector(".control-action-pause:disabled")`, "Hiding display revokes control");
+  await capsule.click(".camera-toggle");
+  await waitFor(target, `s.share.kind === "none" && s.skydive.paused`, "Turning camera off does not reveal a hidden display");
   await target(`await azureLive.skydive("resume");`);
   await chooseDesktop();
   await waitFor(capsule, switchOff, "New display capture needs a fresh grant");
@@ -249,7 +264,7 @@ try {
   await capsule(`document.querySelector(".cap-btn.stop").click();`);
   await waitFor(target, `!s.skydive.active && s.share.kind === "none" && s.live.status === "idle"
     && document.querySelector(".skydive-entry:not(.on):enabled")`, "Stop Skydive");
-  console.log("PASS Local WebRTC: paused delegation not reported complete, resume, credential request refused, camera suspends control, display re-selection and stop");
+  console.log("PASS Local WebRTC: pause, resume, credential refusal, camera composition, preview, display revocation, re-selection and stop");
 
   // The release-helper checks above are finished. In the disposable extraction only, bind the
   // next call to our own WinForms window so no test command can target a user's application.

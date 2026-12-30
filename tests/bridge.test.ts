@@ -44,6 +44,25 @@ const started = (id: string) => ({ type: "session.started", session: { id } });
 const delegation = (id: string) => ({ type: "session.delegation.created", delegation: { id, type: "delegation", target: "client" } });
 
 describe("DelegationBridge", () => {
+  it("handles only standalone layout requests locally, and only with two enabled sources", async () => {
+    const layouts: unknown[] = [], offers: string[] = [];
+    const h = harness({ autoRoute: () => true, desktopEpoch: () => 1, setLayout: layout => layouts.push(layout),
+      intercept: async text => { offers.push(text); return { desktop: "sharing" }; } });
+    h.ev("s1", started("s1"));
+    h.bridge.setShare({ kind: "screen", label: "Display 1" });
+    await h.bridge.submitText("camera only");
+    h.bridge.setShare({ kind: "screen", label: "Display 1", layout: { layout: "pip", main: "screen" } });
+    h.user("s1", "请并排显示");
+    h.ev("s1", delegation("layout"));
+    await h.flush();
+    await h.bridge.submitText("camera only");
+    await h.bridge.submitText("Open Edge and Excel side by side");
+    expect(layouts).toEqual([{ layout: "side", main: "screen" }, { layout: "single", main: "camera" }]);
+    expect(offers).toEqual(["camera only", "Open Edge and Excel side by side"]);
+    expect(h.turns).toHaveLength(0);
+    h.bridge.sessionEnded("s1", "user");
+  });
+
   it("keeps a reviewed Windows fallback on the original delegation without desktop context or access", async () => {
     const h = harness({ desktopEpoch: () => 1, computerUse: () => true, promptOverride: () => "private window controls" });
     h.ev("s1", started("s1"));
@@ -324,6 +343,17 @@ describe("DelegationBridge", () => {
     expect(h.sent.some((e) => e.type === "session.instructions.append" && String(e.content).includes("Azure Portal"))).toBe(true);
   });
 
+  it("does not request a keyframe or share the hidden display name in camera-only mode", async () => {
+    let captures = 0;
+    const h = harness({ captureKeyframe: async () => { captures++; return "private.png"; } });
+    h.ev("s1", started("s1"));
+    h.bridge.setShare({ kind: "screen", label: "Private display", layout: { main: "camera", layout: "single" } });
+    await h.bridge.runTask("Check the project");
+    expect(captures).toBe(0);
+    expect(h.turns[0]!.text).not.toContain("Private display");
+    expect(h.turns[0]!.imagePaths).toEqual([]);
+  });
+
   it("reports a start failure to the user instead of hanging", async () => {
     const h = harness({ startTurn: async () => { throw new Error("boom"); } });
     h.ev("s1", started("s1"));
@@ -363,6 +393,24 @@ describe("DelegationBridge", () => {
     (globalThis as any).setTimeout = (cb: () => void) => { timers.push(cb); return 0 as any; };
     try { await fn(timers); } finally { (globalThis as any).setTimeout = realSetTimeout; }
   };
+
+  it("applies a settled, undelegated layout command once without handing late words to Codex", async () => {
+    for (const auto of [true, false]) {
+      const layouts: unknown[] = [];
+      const h = harness({ autoRoute: () => auto, setLayout: state => layouts.push(state) });
+      await withTimers(async timers => {
+        h.ev("s1", started("s1"));
+        h.bridge.setShare({ kind: "window", label: "Editor", layout: { layout: "pip", main: "screen" } });
+        h.user("s1", "swap");
+        h.advance(2000);
+        timers.shift()?.();
+        h.ev("s1", delegation("late"));
+        await h.flush();
+        expect(layouts).toEqual([{ layout: "pip", main: "camera" }]);
+        expect(h.turns).toHaveLength(0);
+      });
+    }
+  });
 
   it("Skydive intercept: a handled utterance does not reach Codex; one it declines does", async () => {
     let now = 0;

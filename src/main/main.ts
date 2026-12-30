@@ -13,6 +13,7 @@ import { DelegationBridge, desktopMessage, type DesktopReply } from "./bridge/de
 import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
 import { codexVersion, findCli, findCodex, liveSessionsUrl, readCodexConfig, runtimeEnvironment, type CodexConfigInfo } from "./environment";
 import { capabilitiesFor } from "../shared/platform";
+import { cameraOnly } from "../shared/layout";
 import { windowsFileSettings, windowsSettings, windowsSetupProblems } from "./windows";
 import { WindowPicker } from "./windowPicker";
 import { buildPreviewConfig, buildSessionConfig, createLiveSession } from "./live/liveSession";
@@ -26,7 +27,7 @@ import { checkClick, decide, realtimeTools, route, type Route, type Step } from 
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { runWindowsTask } from "./skydive/windowsPlanner";
 import { appRequest, outlookChoice, proposalTarget, restrictedTarget } from "./skydive/windowsAppCommands";
-import { decisionOptions, WindowsDecision, type DecisionContext, type DecisionRoute } from "./skydive/windowsDecision";
+import { decisionOptions, isWindowsRoute, WindowsDecision, type DecisionContext, type DecisionRoute, type WindowsRoute } from "./skydive/windowsDecision";
 import { fallbackDescription, type WindowsFallback } from "./skydive/windowsFeedback";
 import { confirmAppProposal } from "./skydive/windowsProposal";
 import { WindowsControl, discoveryNotice, type Capture, type ControlScope } from "./skydive/windowsControl";
@@ -244,6 +245,7 @@ const bridge = new DelegationBridge({
     await requireCodex().request("turn/interrupt", { threadId, turnId });
   },
   captureKeyframe,
+  setLayout: state => uiCommand({ type: "setLayout", state }),
   resolveModelAndEffort,
   promptOverride: (request) => {
     if (!skydive.state.active || !skydive.state.threadId) return null;
@@ -1363,7 +1365,7 @@ let windowsReviewEpoch = 0;
 const stopRequest = /^(取消|停止|停下|别做了|stop|cancel)[。.!！]?$/i;
 let windowsPause: DesktopReply = "paused";
 let windowsProjectId: string | undefined;
-type WindowsQuestion = { kind: "details"; text: string } | { kind: "windows"; text: string; actionSent: boolean }
+type WindowsQuestion = { kind: "details"; text: string } | { kind: "windows"; text: string; actionSent: boolean; route: WindowsRoute }
   | { kind: "outlook"; action: "open" | "switch" };
 let windowsQuestion: { question: WindowsQuestion; delegationId: string | null; timer: NodeJS.Timeout } | undefined;
 let watcherReady = false;
@@ -1387,7 +1389,7 @@ function askWindowsQuestion(question: WindowsQuestion, delegationId: string | nu
 function controlScope(): ControlScope | null {
   const capture = windowsCapture;
   if (!capture || !watcherReady || !skydive.state.active || state.settings.windowsControl === "never" || state.live.status !== "connected" ||
-      !state.live.withVideo || capture.session !== state.live.sessionId || bridge.shareState.kind !== "screen" ||
+      !state.live.withVideo || capture.session !== state.live.sessionId || bridge.shareState.kind !== "screen" || cameraOnly(bridge.shareState.layout) ||
       !screen.getAllDisplays().some(d => d.id === capture.display)) return null;
   return { capture, mode: state.settings.windowsControl === "ask" ? "auto" : actMode() };
 }
@@ -1461,7 +1463,7 @@ function pauseWindows(reason: "mouse" | "cursor" | "foreground" | "user" | "voic
 async function activateWindows(source?: string): Promise<void> {
   const capture = windowsCapture;
   const display = screen.getAllDisplays().find((d) => d.id === capture?.display);
-  if (!capture || capture.session !== state.live.sessionId || capture.source !== source || !display || state.live.status !== "connected" || !state.live.withVideo || bridge.shareState.kind !== "screen" ||
+  if (!capture || capture.session !== state.live.sessionId || capture.source !== source || !display || state.live.status !== "connected" || !state.live.withVideo || bridge.shareState.kind !== "screen" || cameraOnly(bridge.shareState.layout) ||
       bridge.task?.status === "running" || bridge.task?.status === "preparing" || windowsRun) {
     bridge.note(tr("无法控制此屏幕，请重新选择。", "Can't control this display. Choose it again."));
     return;
@@ -1489,6 +1491,7 @@ async function activateWindows(source?: string): Promise<void> {
 
 async function resumeWindows() {
   const grant = control.grant;
+  if (cameraOnly(bridge.shareState.layout)) return;
   if (!windowsCapture || bridge.shareState.kind !== "screen") {
     win?.show();
     win?.focus();
@@ -1545,12 +1548,13 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
     : question && question.kind !== "outlook" ? { kind: question.kind, request: question.text } : undefined;
   const epoch = control.epoch;
   let intent = approvedRoute ?? (edition ? "windows" : undefined);
+  const decision = windowsDecision;
+  if (!decision) return "decisionUnavailable";
   if (!intent) {
-    if (!windowsDecision) return "decisionUnavailable";
     const routing = windowsRouting = new AbortController();
     const started = Date.now();
     try {
-      const result = await windowsDecision.classify(text, context, routing.signal);
+      const result = await decision.classify(text, context, routing.signal);
       intent = result.route;
       log("windows.decision", { route: intent, probability: result.probability, ms: Date.now() - started });
     } catch (error) {
@@ -1595,7 +1599,7 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
     else if (question.kind !== "outlook" && (intent === "followup" || (question.kind === "details" && intent === "codex"))) {
       text = `${question.text}\n${text}`;
       delegationId = pending?.delegationId ?? delegationId;
-      intent = question.kind === "details" ? "codex" : "windows";
+      intent = question.kind === "details" ? "codex" : question.route;
       continueOnce = question.kind === "windows" && !!control.grant?.once;
       priorAction = question.kind === "windows" && question.actionSent;
     } else if (control.grant?.once) {
@@ -1604,7 +1608,8 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
     }
   }
   if (intent === "followup" && !addition) return "clarify";
-  const direct = edition ?? (intent === "assisted" ? proposalTarget(text) : intent === "windows" ? appRequest(text) : undefined);
+  const desktopRoute = isWindowsRoute(intent) ? intent : undefined;
+  const direct = edition ?? (intent === "assisted" ? proposalTarget(text) : desktopRoute ? appRequest(text) : undefined);
   const restriction = !direct && restrictedTarget(text);
   if (restriction) {
     if (restriction === "terminal") bridge.desktopFeedback(statusReply, delegationId);
@@ -1626,7 +1631,7 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
     if (grant.once) revokeWindows("once");
     return "displayOnly";
   }
-  if (intent !== "windows" && !modeRules(grant.mode).acts) {
+  if (!desktopRoute && !modeRules(grant.mode).acts) {
     if (grant.once) revokeWindows("once");
     return "refused";
   }
@@ -1698,8 +1703,12 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
       }
     }
     if (!active()) return;
+    const provider = codexCfg!.baseUrl!;
+    const model = decision.plannerModel(desktopRoute ?? "windows", state.settings.skydivePlannerModel || DEFAULT_SETTINGS.skydivePlannerModel);
     const result = await runWindowsTask(text, {
-      mode, signal: run.signal, stream: plannerStream(), status,
+      mode, signal: run.signal, stream: azureStream(provider, apiKey!, () => model), status,
+      pickControl: desktopRoute === "single" ? (request, choices, signal) => decision.pickControl(provider, request, choices, signal) : undefined,
+      checkCompletion: (evidence, signal) => decision.checkCompletion(evidence, signal),
       desktop: !grant.target, app: direct, priorAction,
       targetChanged: app => {
         if (active() && !grant.target && grant.activeApp !== app) {
@@ -1709,7 +1718,8 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
       },
       notes: (app) => notesFor(state.settings.skydiveAppNotes, app),
       log: (event, data) => {
-        if (["planner.end", "planner.turn", "windows.begin", "windows.action", "windows.read"].includes(event)) log(event, { ...data, mode, run: epoch });
+        if (["planner.end", "planner.turn", "windows.begin", "windows.action", "windows.read", "windows.completion", "windows.realtime"].includes(event))
+          log(event, { ...data, mode, route: desktopRoute, run: epoch });
       },
       send: (cmd) => {
         if (grant.target && (cmd.op === "desktop" || (cmd.op === "office" && cmd.app !== grant.target.app)))
@@ -1740,7 +1750,7 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
       revokeWindows(result.invalidate);
       return;
     }
-    if (intent === "windows" && result.fallback && codex?.currentStatus === "ready") {
+    if (desktopRoute && result.fallback && codex?.currentStatus === "ready") {
       const ended = await scoped({ op: "busy", value: false, begin: false, end: true });
       if (!active()) return;
       if (!ended.ok) return revokeWindows("changed");
@@ -1748,8 +1758,8 @@ async function offerWindowsTask(text: string, input: "voice" | "text", delegatio
       timeout.refresh();
       return project(result.fallback);
     }
-    if ("needsInput" in result && result.needsInput && !grant.once)
-      askWindowsQuestion({ kind: "windows", text, actionSent: result.actionSent }, delegationId);
+    if ("needsInput" in result && result.needsInput && desktopRoute && !grant.once)
+      askWindowsQuestion({ kind: "windows", text, actionSent: result.actionSent, route: desktopRoute }, delegationId);
     if (result.feedback) {
       if (result.feedback === "chooseOutlook" && direct && direct.kind !== "pair")
         askWindowsQuestion({ kind: "outlook", action: direct.kind }, delegationId);
@@ -1845,7 +1855,9 @@ async function stopSkydive(source = "unknown"): Promise<void> {
     windowPicker?.select("");
     executor.stop();
     void skydive.stop();
+    capsule?.webContents.send(IPC.livePreview, null);
     capsule?.hide();
+    if (win && !win.isDestroyed() && !win.isVisible()) win.show();
     if (source !== "call-ended") uiCommand({ type: "endVoice" });
     return;
   }
@@ -2412,7 +2424,7 @@ function registerIpc(): void {
     if (!fromWin(e)) return { ok: false, error: "forbidden" };
     if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || tr("缺少 Azure endpoint 或密钥", "The Azure endpoint or key is missing") };
     if (capabilities.windows && skydive.state.active) await stopSkydive("call-ended");
-    state.live = { ...state.live, status: "connecting", error: null, model: req.model, withVideo: req.withVideo };
+    state.live = { ...state.live, status: "connecting", error: null, model: req.model, withVideo: req.withVideo, micMuted: false };
     pushState();
     const gen = ++liveGen;
     const r = await createLiveSession({
@@ -2489,11 +2501,25 @@ function registerIpc(): void {
     pushState();
   });
 
+  ipcMain.on(IPC.liveMic, (e, muted: boolean) => {
+    if (!capabilities.windows || !fromWin(e) || typeof muted !== "boolean") return;
+    state.live.micMuted = muted;
+    pushState();
+  });
+
+  ipcMain.on(IPC.livePreview, (e, id: string, frame: string | null) => {
+    if (!capabilities.windows || !fromWin(e) || !skydive.state.active || !id || id !== state.live.sessionId ||
+        !capsule?.isVisible() || bridge.shareState.kind === "none") return;
+    if (frame === null || (typeof frame === "string" && frame.length < 200_000 && frame.startsWith("data:image/jpeg;base64,")))
+      capsule.webContents.send(IPC.livePreview, frame);
+  });
+
   ipcMain.on(IPC.shareChanged, (e, share: ShareState) => {
     if (!fromWin(e)) return;
-    if (capabilities.windows && share.kind !== "screen") {
-      windowsCapture = null;
-      if (skydive.state.active) pauseWindows("share");
+    if (capabilities.windows) {
+      capsule?.webContents.send(IPC.livePreview, null);
+      if (share.kind !== "screen") windowsCapture = null;
+      if (skydive.state.active && (share.kind !== "screen" || cameraOnly(share.layout))) pauseWindows("share");
     }
     bridge.setShare(share);
   });
@@ -2647,6 +2673,9 @@ function registerIpc(): void {
     else if (cmd === "resume" && capabilities.windows && skydive.state.paused) await resumeWindows();
     else if (cmd === "stop") await stopSkydive(String(source ?? "ipc").slice(0, 40));
     else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
+    else if ((cmd === "camera" || cmd === "layout") && capabilities.windows && e.sender === capsule?.webContents &&
+        skydive.state.active && state.live.status === "connected" && state.live.withVideo && source === state.live.sessionId)
+      uiCommand({ type: cmd === "camera" ? "toggleCamera" : "cycleLayout" });
     else if (cmd === "confirm" || cmd === "cancelConfirm") {
       const check = skydive.state.confirm;
       if (capabilities.windows && (e.sender !== capsule?.webContents || !check?.id || source !== check.id ||
@@ -2654,7 +2683,10 @@ function registerIpc(): void {
       await answerConfirm(cmd === "confirm", "capsule");
     }
     else if (cmd === "fit" && e.sender === capsule?.webContents) fitCapsule(Number(source));
-    else if (cmd === "showMain") { if (!win) createWindow(); win!.show(); win!.focus(); }
+    else if (cmd === "showMain") {
+      if (capabilities.windows && win?.isVisible() && !win.isMinimized() && !control.prompt) win.hide();
+      else { if (!win) createWindow(); win!.show(); win!.focus(); }
+    }
   });
 
   ipcMain.on(IPC.keyframeResult, (e, reqId: string, dataUrl: string | null) => {

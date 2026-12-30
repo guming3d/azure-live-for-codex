@@ -207,5 +207,6 @@ export function checkDeployment(ws: WsLike, timeoutMs = 10000, now: () => number
 }
 
 /** Node / Electron main: the global WebSocket with the api-key header (undici accepts `headers`). */
-export const nodeWs: WsFactory = (url, apiKey) =>
-  new (globalThis as any).WebSocket(url, { headers: { "api-key": apiKey } }) as WsLike;
+export const nodeWsHeaders = (url: string, headers: Record<string, string>) =>
+  new (globalThis as any).WebSocket(url, { headers }) as WsLike;
+export const nodeWs: WsFactory = (url, apiKey) => nodeWsHeaders(url, { "api-key": apiKey });

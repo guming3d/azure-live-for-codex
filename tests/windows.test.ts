@@ -10,6 +10,7 @@ import { officeRequest, runWindowsTask, type WindowsTask } from "../src/main/sky
 import { desktopAction, type WindowsList } from "../src/main/skydive/windowsDesktop";
 import { appRequest, inputApp, outlookChoice, proposalTarget, restrictedTarget } from "../src/main/skydive/windowsAppCommands";
 import { decisionOptions, decisionRequest, readDecision, WindowsDecision } from "../src/main/skydive/windowsDecision";
+import { askRealtime, singleControl } from "../src/main/skydive/windowsRealtime";
 import { matchesProposal } from "../src/main/skydive/windowsProposal";
 import { folderName } from "../src/shared/platform";
 
@@ -44,10 +45,13 @@ describe("Windows .env fallback", () => {
     return root;
   }
 
-  it("reads only the Azure key and Decision settings, not provider overrides or other variables", () => {
+  it("reads only the Azure key, planner and Decision settings, not provider overrides or other variables", () => {
     const root = fixture();
-    writeFileSync(join(root, ".env"), `PATH=ignored\r\nOTHER_KEY=ignored\r\n${key}="quoted#value=" # comment\r\nAZURE_DECISION_DEPLOYMENT=router\r\n`);
-    expect(windowsFileSettings(root)).toEqual({ [key]: "quoted#value=", AZURE_DECISION_DEPLOYMENT: "router" });
+    const overrides = { AZURE_DECISION_DEPLOYMENT: "router", AZURE_SKYDIVE_COMPLEX_PLANNER: "strong",
+      AZURE_DECISION_MIN_COMPLETION: "0.93", AZURE_DECISION_COMPLETION_TIMEOUT_MS: "9000" };
+    writeFileSync(join(root, ".env"), `PATH=ignored\r\nOTHER_KEY=ignored\r\n${key}="quoted#value=" # comment\r\n` +
+      Object.entries(overrides).map(([k, v]) => `${k}=${v}`).join("\r\n"));
+    expect(windowsFileSettings(root)).toEqual({ [key]: "quoted#value=", ...overrides });
   });
 
   it("uses the checkout only for this app's local build and respects an adjacent .env", () => {
@@ -164,13 +168,14 @@ describe("Windows control decisions", () => {
 
   it("only discovers metadata before consent, binds the chosen duplicate once and rejects replay", async () => {
     const { control, send } = setup();
-    await control.ask(request);
+    const transfer = { ...request, text: "Copy the table into Excel", route: "complex" as const };
+    await control.ask(transfer);
     const id = control.prompt!.id;
     await control.ask({ ...request, text: "yes" });
     await control.decide({ id: "stale", choice: "session", target: "a" });
     expect(send.mock.calls).toEqual([[{ op: "discover", scope: id, mode: "background" }]]);
     const choice = { id, choice: "once", target: "b" } as const;
-    expect(await Promise.all([control.decide(choice), control.decide(choice)])).toEqual([request, undefined]);
+    expect(await Promise.all([control.decide(choice), control.decide(choice)])).toEqual([transfer, undefined]);
     expect(send).toHaveBeenLastCalledWith({ op: "bind", scope: id, target: "b", once: true });
     expect(control.grant?.target).toEqual(targets[1]);
     control.invalidate(true, true);
@@ -254,6 +259,51 @@ describe("Windows Decision routing", () => {
       expect(() => decisionOptions(provider, { AZURE_DECISION_ENDPOINT: endpoint }, null)).toThrow("endpoint");
     expect(() => decisionOptions(provider, { AZURE_DECISION_AUTH: "api-key", AZURE_DECISION_ENDPOINT: "https://your-resource.services.ai.azure.com" }, "unused")).toThrow("auth");
     expect(() => decisionOptions(provider, { AZURE_DECISION_MIN_CONFIDENCE: "NaN" }, null)).toThrow("configuration");
+    expect(() => decisionOptions(provider, { AZURE_DECISION_MIN_COMPLETION: "1.1" }, null)).toThrow("configuration");
+    expect(() => decisionOptions(provider, { AZURE_DECISION_COMPLETION_TIMEOUT_MS: "0" }, null)).toThrow("configuration");
+    expect(() => decisionOptions(provider, { AZURE_SKYDIVE_REALTIME_TIMEOUT_MS: "NaN" }, null)).toThrow("configuration");
+  });
+
+  it("never sends Realtime credentials to another resource or a non-Azure URL", async () => {
+    const client = new WindowsDecision(decisionOptions(provider, { AZURE_DECISION_AUTH: "api-key" }, "unused"));
+    for (const url of ["https://your-resource.services.ai.azure.com/openai/v1", `${provider}?redirect=1`, "http://localhost/openai/v1"]) {
+      await expect(client.pickControl(url, "Click Search", [], new AbortController().signal)).rejects.toThrow("endpoint");
+    }
+  });
+
+  it("selects the configured planner from a single Choice, not from task keywords", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(result("complex", 0.95)))
+      .mockResolvedValueOnce(Response.json(result("windows", 0.91)));
+    vi.stubGlobal("fetch", fetch);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const router = new WindowsDecision(decisionOptions("http://127.0.0.1:7000", { AZURE_SKYDIVE_COMPLEX_PLANNER: "strong" }, null));
+    for (const expected of ["strong", "standard"]) {
+      const { route } = await router.classify("Update the table", undefined, new AbortController().signal);
+      if (route !== "windows" && route !== "complex") throw new Error("Not a desktop route");
+      expect(router.plannerModel(route, "standard")).toBe(expected);
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks a separate Noul score, rejects malformed results and never retries", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const router = new WindowsDecision(decisionOptions("http://127.0.0.1:7000", { AZURE_DECISION_MIN_COMPLETION: "0.93" }, null));
+    const state = { request: "Open Start", verifiedActions: [{ action: "start", app: undefined }] };
+    const check = (noul: unknown, type = "noul") => {
+      fetch.mockResolvedValueOnce(Response.json({ answers: { complete: { type, noul } } }));
+      return router.checkCompletion(state, new AbortController().signal);
+    };
+    expect((await check(0.92)).complete).toBe(false);
+    expect((await check(0.93)).complete).toBe(true);
+    const body = JSON.parse(fetch.mock.calls[0]![1].body);
+    expect(body.state).toEqual(state);
+    expect(Object.keys(body.questions)).toEqual(["complete"]);
+    expect(body.questions.complete.type).toBe("noul");
+    for (const invalid of [null, "0.99", -1, 1.01]) await expect(check(invalid)).rejects.toThrow("response");
+    await expect(check(1, "choice")).rejects.toThrow("response");
+    expect(fetch).toHaveBeenCalledTimes(7);
   });
 
   it("uses the model choice rather than trigger phrases, with only the user's text and bounded follow-up context", async () => {
@@ -355,6 +405,64 @@ describe("Windows local action validation", () => {
   });
 });
 
+describe("Windows Realtime selection", () => {
+  const button = { name: "预览", role: "AXButton", id: "9:1", enabled: true, x: 5, y: 6, w: 30, h: 16 };
+  const list: WindowsList = { snapshot: 9, app: "Edge", window: "Private", pid: 1, elements: [button] };
+  const choices = [{ number: 1, label: "预览", role: "Button" }];
+  const signal = new AbortController().signal;
+  const call = { type: "function_call", name: "choose_control", status: "completed", arguments: '{"number":1}' };
+
+  it("sends only current actionable labels and roles, not values, secure fields, coordinates or stale IDs", async () => {
+    const pick = vi.fn(async () => 1);
+    const elements = [{ ...button, value: "private" }, { ...button, secure: true }, { ...button, editable: true },
+      { ...button, enabled: false }, { ...button, id: "8:1" }, { ...button, w: 0 }, { ...button, role: "AXTextField" }];
+    expect(await singleControl("点击“预览”按钮", { ...list, elements }, pick, signal)).toEqual({ element: elements[0], targetFromRequest: "预览" });
+    expect(pick).toHaveBeenCalledWith("点击“预览”按钮", choices, signal);
+    expect(await singleControl("点击预览", { ...list, snapshot: undefined }, pick, signal)).toBeUndefined();
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses duplicates, unnamed targets, partial words and multiple named controls even if the model chooses one", async () => {
+    const pick = async () => 1;
+    const search = { ...button, name: "Search" };
+    const refresh = { ...button, name: "Refresh", id: "9:2" };
+    expect(await singleControl("Click Search", { ...list, elements: [search, { ...refresh, name: " SEARCH " }] }, pick, signal)).toBeUndefined();
+    for (const text of ["Click it", "Click Research", "Click Search and Refresh"]) {
+      expect(await singleControl(text, { ...list, elements: [search, refresh] }, pick, signal)).toBeUndefined();
+    }
+  });
+
+  function socket() {
+    const stop = new AbortController();
+    const ws: any = { readyState: 1, close: vi.fn(), send: vi.fn() };
+    const result = askRealtime("https://example-resource.openai.azure.com/openai/v1", "realtime", {}, "点击预览", choices, stop.signal, () => ws);
+    const emit = (event: object) => ws.onmessage?.({ data: JSON.stringify(event) });
+    ws.onopen();
+    emit({ type: "session.updated" });
+    emit({ ...call, type: "response.function_call_arguments.done" });
+    return { ws, result, stop, done: (output: object[]) => emit({ type: "response.done", response: { status: "completed", output } }) };
+  }
+
+  it("waits for one completed tool call and closes on cancellation, extra calls or malformed selections", async () => {
+    const ok = socket();
+    expect(ok.ws.close).not.toHaveBeenCalled();
+    ok.done([call]);
+    await expect(ok.result).resolves.toBe(1);
+    expect(ok.ws.close).toHaveBeenCalledOnce();
+    for (const output of [[call, call], [], [{ ...call, status: "incomplete" }], [{ ...call, name: "act" }],
+      [{ ...call, arguments: '{"number":2}' }], [{ ...call, arguments: '{"number":1,"type":"draft"}' }]]) {
+      const s = socket();
+      s.done(output);
+      await expect(s.result).rejects.toThrow("realtime");
+    }
+    const s = socket();
+    s.stop.abort();
+    s.done([call]);
+    await expect(s.result).rejects.toThrow("realtime");
+    expect(s.ws.close).toHaveBeenCalledOnce();
+  });
+});
+
 describe("Windows Skydive planner", () => {
   const button = { name: "Send", role: "AXButton", x: 90, y: 60, w: 24, h: 16 };
   function scenario(...turns: string[]) {
@@ -368,6 +476,7 @@ describe("Windows Skydive planner", () => {
     });
     const task: WindowsTask = {
       signal: stop.signal, mode: "background", stream, send, confirm: vi.fn(async () => true),
+      checkCompletion: vi.fn(async () => ({ complete: true, probability: 0.99 })),
       guide: vi.fn(), notes: () => [], status: vi.fn(), log: vi.fn(),
     };
     return { task, stop, send, stream };
@@ -396,12 +505,63 @@ describe("Windows Skydive planner", () => {
     return { ...setup, windows, actions: () => send.mock.calls.map(([c]) => c).filter(c => c.op !== "list") };
   }
 
+  it("requires Run for the matched control, presses its snapshot ID once and checks completion without exposing UI data", async () => {
+    const { task, send, stream } = scenario();
+    task.pickControl = vi.fn(async () => 1);
+    send.mockResolvedValueOnce({ ok: true, list: { app: "Edge", pid: 123, window: "Private", snapshot: 8,
+      elements: [{ ...button, enabled: true, id: "8:17", name: "Search" }] } }).mockResolvedValueOnce({ ok: true, verified: true });
+    expect(await runWindowsTask("Click Search", task)).toMatchObject({ feedback: "verified", actionSent: true });
+    expect(task.confirm).toHaveBeenCalledWith(expect.stringContaining("Search"), "press");
+    expect(send.mock.calls.slice(1)).toEqual([[{ op: "act", pid: 123, steps: [{ press: "8:17" }], activate: false, snapshot: 8 }]]);
+    expect(task.checkCompletion).toHaveBeenCalledWith({ request: "Click Search",
+      verifiedActions: [{ action: "click", app: "Edge", targetFromRequest: "search", verified: true }] }, task.signal);
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it("does not act on a late approval or retry an uncertain press with another executor", async () => {
+    for (const late of [true, false]) {
+      const { task, stop, send, stream } = scenario();
+      task.pickControl = async () => 1;
+      task.confirm = async () => { if (late) stop.abort(); return true; };
+      send.mockResolvedValueOnce({ ok: true, list: { app: "Edge", pid: 123, window: "Inbox", snapshot: 7,
+        elements: [{ ...button, enabled: true, id: "7:2" }] } }).mockResolvedValueOnce({ ok: false, refused: "changed" });
+      const result = await runWindowsTask("Click Send", task);
+      expect(result.status).toBe(late ? "stopped" : "failed");
+      expect(result.fallback).toBeUndefined();
+      expect(send).toHaveBeenCalledTimes(late ? 1 : 2);
+      expect(task.checkCompletion).not.toHaveBeenCalled();
+      expect(stream).not.toHaveBeenCalled();
+    }
+  });
+
+  it("binds the foreground window before Realtime and stops after selection when no control is available", async () => {
+    const { task, actions, stream } = displayScenario();
+    task.pickControl = vi.fn(async () => 0);
+    const result = await runWindowsTask("Click Search", task);
+    expect(actions()).toEqual([{ op: "desktop", action: "use", target: "W2", snapshot: 1 }]);
+    expect(result).toMatchObject({ actionSent: true, reason: "controlUnclear", fallback: undefined });
+    expect(task.pickControl).not.toHaveBeenCalled();
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it("never upgrades a bare UI Automation invoke to verified or retries it after Run", async () => {
+    const { task, send, stream } = scenario();
+    task.pickControl = async () => 1;
+    send.mockResolvedValueOnce({ ok: true, list: { app: "Edge", pid: 123, window: "Inbox", snapshot: 7,
+      elements: [{ ...button, enabled: true, id: "7:2" }] } }).mockResolvedValueOnce({ ok: true, verified: false });
+    expect(await runWindowsTask("Click Send", task)).toMatchObject({ feedback: "unverified", actionSent: true, fallback: undefined });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(task.checkCompletion).not.toHaveBeenCalled();
+    expect(stream).not.toHaveBeenCalled();
+  });
+
   it.each(["How about switching to the Edge browser", "Open Microsoft Edge.", "切换到 Edge 浏览器", "让你帮我操作一下Edge吧,把Edge放到最前面", "Bring Edge to the front"])(
     "switches using the current window ID without consulting the planner: %s", async text => {
       const { task, stream, actions } = displayScenario('open "Start"');
       expect(await runWindowsTask(text, task)).toMatchObject({ feedback: "verified", turns: 0 });
       expect(actions()).toEqual([{ op: "desktop", action: "switch", target: "W2", snapshot: 1, windowOnly: true }]);
       expect(stream).not.toHaveBeenCalled();
+      expect(task.checkCompletion).not.toHaveBeenCalled();
     });
 
   it("normalizes planner app aliases, but does not allow the planner to select an Outlook window", async () => {
@@ -506,6 +666,85 @@ describe("Windows Skydive planner", () => {
     expect(stream.mock.calls.every(([turn]) => !turn.image)).toBe(true);
     expect(task.confirm).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/Regional sales.*→.*Book1.*North.*120/), "office");
     expect(JSON.stringify(vi.mocked(task.log).mock.calls)).not.toMatch(/North|Regional sales|Book1/);
+    expect(vi.mocked(task.checkCompletion).mock.calls[0]![0].verifiedActions).toEqual([
+      { action: "left", app: "Edge" }, { action: "right", app: "Excel" },
+      { action: "selectWindow", app: "Edge" }, { action: "selectWindow", app: "Excel" },
+      { action: "copyTableToNewUnsavedWorkbook", app: "Excel", rows: 2, columns: 2 },
+    ]);
+  });
+
+  it("reviews a partial transfer read-only with the same evidence, never repeats the write or offers Codex", async () => {
+    const request = "Copy three rows from Edge to Excel";
+    const { task, actions, stream } = displayScenario('open "use W2"', 'open "use W5"',
+      'office {"app":"Excel","rows":[["Region","Sales"],["North",120]]}', "missingData");
+    vi.mocked(task.checkCompletion).mockResolvedValue({ complete: false, probability: 0.03 });
+    expect(await runWindowsTask(request, task)).toMatchObject({ status: "failed", feedback: "unverified",
+      reason: "missingData", fallback: undefined, actionSent: true });
+    expect(actions().filter(c => c.op === "office")).toHaveLength(1);
+    expect(task.checkCompletion).toHaveBeenCalledOnce();
+    const review = stream.mock.calls.at(-1)![0];
+    expect(review.text).toEqual(JSON.stringify(vi.mocked(task.checkCompletion).mock.calls[0]![0]));
+    expect(review.text).not.toMatch(/Regional sales|North|120|Book1|W2|W5/);
+    expect(review.image).toBeUndefined();
+  });
+
+  it("never executes a review, trusts a planner claim or sends typed values as evidence", async () => {
+    const { task, actions, stream } = displayScenario('open "use W2"', 'type "Quarterly review"', 'done "Saved it"',
+      'type "repeat"\ndone "Saved it"');
+    vi.mocked(task.checkCompletion).mockResolvedValue({ complete: false, probability: 0.2 });
+    const result = await runWindowsTask("Fill and save the draft", task);
+    expect(result).toMatchObject({ feedback: "unverified", reason: "completionUnknown", fallback: undefined });
+    expect(actions()).toHaveLength(2);
+    expect(stream).toHaveBeenCalledTimes(4);
+    expect(stream.mock.calls[3]![0].text).not.toMatch(/Quarterly|Regional sales|Saved it|North/);
+    expect(result.text).not.toMatch(/Saved it|repeat/);
+  });
+
+  it("does not let a say line after a write bypass completion verification", async () => {
+    const { task, actions } = displayScenario('open "use W2"', 'type "Quarterly review"', 'say "Saved it"');
+    expect(await runWindowsTask("Fill and save the draft", task)).toMatchObject({ feedback: "unverified", text: "", fallback: undefined });
+    expect(task.status).not.toHaveBeenCalledWith("Saved it");
+    expect(actions()).toHaveLength(2);
+  });
+
+  it("fails closed on a checker outage and ignores late positive checks on cancellation", async () => {
+    for (const cancel of [false, true]) {
+      const { task, stream, actions, stop } = displayScenario('open "Edge"', 'done "Calculated"');
+      vi.mocked(task.checkCompletion).mockImplementation(async () => {
+        if (!cancel) throw new Error("private error");
+        stop.abort();
+        return { complete: true, probability: 1 };
+      });
+      const result = await runWindowsTask("Show Edge and calculate the total", task);
+      expect(result).toMatchObject({ status: cancel ? "stopped" : "failed", feedback: cancel ? null : "unverified", fallback: undefined });
+      expect(result.text).not.toMatch(/private error|Calculated/);
+      expect(stream).toHaveBeenCalledTimes(2);
+      expect(actions()).toHaveLength(1);
+    }
+  });
+
+  it("does not let a checker override lost scope or an unverified window selection after a verified step", async () => {
+    for (const reply of [{ ok: true, verified: true, scopeEnded: true }, { ok: true, verified: false }]) {
+      const { task, send } = displayScenario('open "left W2"', 'open "use W5"');
+      const original = send.getMockImplementation()!;
+      send.mockImplementation(cmd => cmd.action === "use" ? Promise.resolve(reply) : original(cmd));
+      expect(await runWindowsTask("Arrange Edge then edit Excel", task)).toMatchObject({ feedback: "unverified", fallback: undefined });
+      expect(task.checkCompletion).not.toHaveBeenCalled();
+    }
+  });
+
+  it("discards a late review when the user stops the task", async () => {
+    const { task, stream, stop } = displayScenario('open "Edge"', 'done "Saved"');
+    vi.mocked(task.checkCompletion).mockImplementation(async () => {
+      stream.mockImplementationOnce(async (_turn, delta) => {
+        stop.abort();
+        delta("missingSave");
+        return { usage: null, firstMs: 1, ms: 2 };
+      });
+      return { complete: false, probability: 0.02 };
+    });
+    expect(await runWindowsTask("Show Edge and save the page", task))
+      .toMatchObject({ status: "stopped", feedback: null, text: "", fallback: undefined });
   });
 
   it("rejects missing table values, ragged data and formula strings without writing", async () => {
@@ -580,6 +819,7 @@ describe("Windows Skydive planner", () => {
       expect(send.mock.calls).toEqual([[{ op: "list", activate: false }]]);
       expect(result.feedback).toBeNull();
       expect(task.confirm).not.toHaveBeenCalled();
+      expect(task.checkCompletion).not.toHaveBeenCalled();
       expect(task.guide).toHaveBeenCalledTimes(mode === "guide" && line === "press #1" ? 1 : 0);
     }
   });
@@ -627,6 +867,7 @@ describe("Windows Skydive planner", () => {
         await vi.runAllTimersAsync();
         expect(await result).toMatchObject({ feedback: verified ? "verified" : "unverified", turns: verified ? 2 : 1 });
         expect(actions).toBe(verified ? 2 : 1);
+        expect(task.checkCompletion).toHaveBeenCalledTimes(verified ? 1 : 0);
         expect(task.confirm).toHaveBeenCalledTimes(actions);
         expect(task.log).toHaveBeenCalledWith("windows.action", expect.objectContaining({ kind: "type", ok: true, verified }));
         expect(JSON.stringify(vi.mocked(task.log).mock.calls)).not.toMatch(/Quarterly|Annual|Draft/);

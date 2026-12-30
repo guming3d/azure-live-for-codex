@@ -12,6 +12,7 @@ import { sessionEndText } from "./text";
 import { buildTaskPrompt, estimateTokens, shortCommand, toSpoken } from "./text";
 import { tr } from "../../shared/i18n";
 import { windowsMessage, type WindowsNotice } from "../skydive/windowsFeedback";
+import { cameraOnly, layoutNote, parseLayout, type LayoutState } from "../../shared/layout";
 
 /** instructWithData's closing guard for text the user typed. Moderation is wording-sensitive (S8c, 2026-12-28): a
  *  stricter guard, or this guard after a "tell them the answer read off the screen" rule, ended the session on an
@@ -64,6 +65,7 @@ export interface BridgeDeps {
   promptOverride?(request: string): string | null;
   /** Skydive mode: every settled user utterance becomes a task, even if GPT-Live does not delegate. */
   autoRoute?(): boolean;
+  setLayout?(layout: LayoutState): void;
   /** Scoped desktop sessions must not steer an existing project task or inherit queued requests. */
   desktopEpoch?(): number | string | undefined;
   /** Stop must reach a pending classifier before waiting for the serialized offer queue. */
@@ -201,8 +203,9 @@ export class DelegationBridge {
 
   setShare(share: ShareState): void {
     const changed = share.kind !== this.share.kind || share.label !== this.share.label;
+    const layoutChanged = share.layout?.layout !== this.share.layout?.layout || share.layout?.main !== this.share.layout?.main;
     this.share = share;
-    if (changed && this.sessionId) this.sendShareContext();
+    if ((changed || layoutChanged) && this.sessionId) this.sendShareContext();
     if (changed) this.addSystem(share.kind === "none" ? tr("已停止共享画面", "Screen sharing stopped") : tr(`正在共享：${share.label ?? share.kind}`, `Sharing: ${share.label ?? share.kind}`));
     this.deps.onChange();
   }
@@ -213,7 +216,8 @@ export class DelegationBridge {
 
   private sendShareContext(): void {
     const content =
-      this.share.kind === "none"
+      this.share.layout ? `${layoutNote(this.share.layout, true, true, true)}用新画面回答，不要播报这个变化。`
+      : this.share.kind === "none"
         ? "画面共享已停止。之前的画面只是历史；如果用户问现在看到什么，就说没有实时画面。不要播报这个变化。"
         : `用户现在共享的是：${this.share.label ?? this.share.kind}（${this.share.kind === "camera" ? "摄像头" : this.share.kind === "window" ? "单个窗口" : "整个桌面"}）。用新画面回答关于当前画面的问题。不要播报这个变化。`;
     this.send({ type: "session.instructions.append", delegation_id: null, content });
@@ -355,22 +359,37 @@ export class DelegationBridge {
    * (GPT-Live sometimes answers app questions from the video, or computes instead of operating).
    */
   private scheduleAutoRoute(sessionId: string): void {
-    if (!this.deps.autoRoute?.()) return;
+    const auto = this.deps.autoRoute?.();
+    if (!auto && !this.share.layout) return;
+    const turn = this.transcript.at(-1);
     if (this.autoTimer) clearTimeout(this.autoTimer);
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
-      if (sessionId !== this.sessionId || this.delegationsPending > 0 || !this.deps.autoRoute?.()) return;
+      if (sessionId !== this.sessionId || this.delegationsPending > 0 || auto !== this.deps.autoRoute?.()) return;
       const quiet = this.deps.now() - this.lastUserDeltaAt;
       if (quiet < this.opts.settleQuietMs) return this.scheduleAutoRoute(sessionId);
       if (this.deps.autoRouteAtTurnEnd?.() && this.lastLiveDeltaAt <= this.lastUserDeltaAt && quiet < END_OF_TURN_QUIET_MS) {
         return this.scheduleAutoRoute(sessionId); // not the end of the turn yet: GPT-Live has not replied
       }
+      if (!auto) {
+        if (turn?.role === "user" && this.userDeltas.length > this.consumed && this.changeLayout(turn.text)) this.takeNewUserText();
+        return;
+      }
       const text = this.takeNewUserText();
       if (!text) return;
+      if (this.changeLayout(text)) return;
       const active = this.task && this.isActive(this.task) ? this.task : null;
       if (active && this.deps.desktopEpoch?.() === undefined) return void this.steer(active, text, null);
       void this.offer(text, null, "voice");
     }, this.opts.settleQuietMs + (this.deps.autoRouteDelayMs?.() ?? 700));
+  }
+
+  private changeLayout(text: string): boolean {
+    if (!this.sessionId || !this.share.layout || !this.deps.setLayout) return false;
+    const layout = parseLayout(text, this.share.layout);
+    if (!layout) return false;
+    this.deps.setLayout(layout);
+    return true;
   }
 
   /** Requests are offered one at a time: a fragment that arrives while the previous one is still being routed
@@ -446,6 +465,7 @@ export class DelegationBridge {
     const text = this.deps.autoRoute?.() ? this.takeNewUserText() : this.takeDelegatedText();
     const active = this.task && this.isActive(this.task) ? this.task : null;
 
+    if (this.changeLayout(text)) return;
     if (!text) {
       if (active && epoch === undefined) {
         active.delegationIds.push(delegationId);
@@ -479,6 +499,7 @@ export class DelegationBridge {
     const t = text.trim();
     if (!t) return;
     this.transcript.push({ id: ++this.entrySeq, role: "user", text: `${tr("（文字）", "(typed) ")}${t}`, startMs: 0, endMs: 0 });
+    if (this.changeLayout(t)) return this.deps.onChange();
     const active = this.task && this.isActive(this.task) ? this.task : null;
     if (active && this.deps.desktopEpoch?.() === undefined) await this.steer(active, t, null);
     // Skydive: a typed request gets the same first chance as a spoken one (no transcript wait needed).
@@ -547,7 +568,7 @@ export class DelegationBridge {
       const override = windowsFallback ? null : this.deps.promptOverride?.(task.request) ?? null;
       // Skydive's own prompt too: it used to skip the screenshot, so Codex never saw the screen in Skydive and asked
       // which folder config.json was in while it stood open in the editor (2026-12-26, freefall's suite).
-      if (!task.cancelRequested && !windowsFallback && this.share.kind !== "none" && this.deps.sendKeyframes()) {
+      if (!task.cancelRequested && !windowsFallback && this.share.kind !== "none" && !cameraOnly(this.share.layout) && this.deps.sendKeyframes()) {
         const p = await this.deps.captureKeyframe().catch(() => null);
         if (p) {
           imagePaths.push(p);
@@ -564,7 +585,7 @@ export class DelegationBridge {
         // task.request may have grown if the user added instructions while the turn was being prepared.
         request: task.request,
         recentContext: windowsFallback || this.deps.desktopEpoch?.() !== undefined ? [] : this.recentContext(),
-        shareLabel: windowsFallback || this.share.kind === "none" ? null : (this.share.label ?? this.share.kind),
+        shareLabel: windowsFallback || this.share.kind === "none" || cameraOnly(this.share.layout) ? null : (this.share.label ?? this.share.kind),
         hasKeyframe: task.keyframe,
         readOnly: this.deps.readOnly(),
         computerUse: !windowsFallback && (this.deps.computerUse?.() ?? false),

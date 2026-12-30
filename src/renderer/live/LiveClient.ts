@@ -1,12 +1,13 @@
 // WebRTC side of a GPT-Live session. Media goes straight to Azure; the SDP exchange goes through the
 // main process (which holds the key). Every data-channel event is forwarded to the main process.
 import type { RendererApi, ShareKind } from "../../shared/types";
+import { cameraOnly, DEFAULT_LAYOUT, nextLayout, type LayoutState } from "../../shared/layout";
 import { VideoMixer } from "./VideoMixer";
 import { tr } from "../../shared/i18n";
 
 export interface LiveClientEvents {
   onStatus(status: "connecting" | "connected" | "closed" | "error", detail?: string): void;
-  onShare(kind: ShareKind, label: string | null, track: MediaStreamTrack | null): void;
+  onShare(kind: ShareKind, label: string | null, track: MediaStreamTrack | null, layout?: LayoutState): void;
   /** The mute button shows the user's own choice only: a call ending is not "muted" (the button flashed red at every
    *  hang-up, and stayed red when the app missed the hang-up, 2026-12-28). */
   onMicMuted(muted: boolean): void;
@@ -21,6 +22,11 @@ export class LiveClient {
   private mic: MediaStream | null = null;
   private silent: { ctx: AudioContext; track: MediaStreamTrack } | null = null;
   private video: MediaStreamTrack | null = null;
+  private camera: MediaStreamTrack | null = null;
+  private mediaEpoch = 0;
+  private cameraPending = false;
+  private layout = DEFAULT_LAYOUT;
+  private shareLabel: string | null = null;
   private mixer: VideoMixer | null = null;
   /** P2: password manager windows, as fractions of the shared frame (desktop shares only). */
   private masks: { x: number; y: number; w: number; h: number }[] = [];
@@ -226,34 +232,89 @@ export class LiveClient {
     this.ev.onMicMuted(!enabled);
   }
 
-  async shareCamera(): Promise<void> {
+  previewFrame() {
+    return this.mixer?.snapshot() ?? null;
+  }
+
+  private publishShare(): void {
+    const kind = this.video ? this.shareKind : this.camera ? "camera" : "none";
+    const label = this.video ? this.shareLabel : this.camera ? tr("摄像头", "Camera") : null;
+    const track = this.api.capabilities.windows && kind !== "none" ? this.mixer!.track : this.video;
+    this.ev.onShare(kind, label, track, this.video && this.camera ? this.layout : undefined);
+  }
+
+  setLayout(layout = nextLayout(this.layout)): void {
+    if (!this.video || !this.camera || !this.mixer) return;
+    this.layout = layout;
+    this.mixer.setLayout(layout);
+    this.publishShare();
+  }
+
+  async toggleCamera(): Promise<void> {
+    if (this.cameraPending) return;
+    if (!this.camera) return this.shareCamera();
+    await this.stopCamera();
+  }
+
+  private async stopCamera(): Promise<void> {
+    // Losing the camera must never start transmitting a desktop the user hid.
+    if (!this.video || cameraOnly(this.layout)) return this.stopShare();
+    this.camera?.stop();
+    this.camera = null;
+    this.layout = DEFAULT_LAYOUT;
+    await this.mixer?.setCamera(null);
+    this.mixer?.setLayout(this.layout);
+    if (this.video) this.publishShare();
+  }
+
+  private async shareCamera(): Promise<void> {
     if (!this.requireVideo()) return;
-    if (!(await this.api.requestMediaAccess("camera"))) {
-      this.ev.onError(tr("摄像头权限被拒绝。请在“系统设置 → 隐私与安全性 → 摄像头”里允许本应用。可以继续语音对话。", "Camera access was denied. Allow this app in System Settings → Privacy & Security → Camera. The voice conversation can go on."));
-      return;
-    }
+    const epoch = this.mediaEpoch;
+    this.cameraPending = true;
+    let track: MediaStreamTrack | undefined;
     try {
+      if (!(await this.api.requestMediaAccess("camera"))) {
+        this.ev.onError(this.api.capabilities.windows
+          ? tr("请在 Windows 设置 → 隐私和安全性 → 相机中允许桌面应用访问相机。", "Allow desktop apps to access the camera in Windows Settings → Privacy & security → Camera.")
+          : tr("摄像头权限被拒绝。请在“系统设置 → 隐私与安全性 → 摄像头”里允许本应用。可以继续语音对话。", "Camera access was denied. Allow this app in System Settings → Privacy & Security → Camera. The voice conversation can go on."));
+        return;
+      }
+      if (epoch !== this.mediaEpoch || this.closing) return;
       const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } }, audio: false });
-      const track = s.getVideoTracks()[0]!;
-      await this.useVideo(track, "camera", track.label || tr("摄像头", "Camera"));
+      track = s.getVideoTracks()[0]!;
+      if (epoch !== this.mediaEpoch || this.closing) return track.stop();
+      if (!this.api.capabilities.windows) return await this.useVideo(track, "camera", track.label || tr("摄像头", "Camera"));
+      await this.ensureMixer();
+      if (epoch !== this.mediaEpoch || this.closing) return track.stop();
+      this.camera = track;
+      this.layout = DEFAULT_LAYOUT;
+      this.mixer!.setLayout(this.layout);
+      track.addEventListener("ended", () => { if (this.camera === track) void this.stopCamera(); });
+      if (track.readyState !== "live") return await this.stopCamera();
+      await this.mixer!.setCamera(track);
+      if (this.camera === track) this.publishShare();
     } catch (e) {
+      track?.stop();
+      if (epoch !== this.mediaEpoch) return;
+      if (this.camera === track && track) await this.stopCamera();
       this.ev.onError(this.api.capabilities.windows && (e as Error).name === "NotAllowedError"
         ? tr("请在 Windows 设置 → 隐私和安全性 → 相机中允许桌面应用访问相机。", "Allow desktop apps to access the camera in Windows Settings → Privacy & security → Camera.")
         : tr(`无法打开摄像头：${(e as Error).message}`, `Could not open the camera: ${(e as Error).message}`));
-    }
+    } finally { this.cameraPending = false; }
   }
 
   /** Share a window or the whole screen chosen in our picker (sourceId from desktopCapturer). */
   async shareSource(kind: "window" | "screen", sourceId: string, label: string): Promise<boolean> {
     if (!this.requireVideo()) return false;
     const pc = this.pc;
+    const epoch = this.mediaEpoch;
     try {
       await this.api.selectCaptureSource(sourceId);
       const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
       const track = s.getVideoTracks()[0]!;
       // With the system picker the user may pick a window or a display; report what was chosen.
       const surface = (track.getSettings() as { displaySurface?: string }).displaySurface;
-      if (pc !== this.pc || (this.api.capabilities.windows && surface && surface !== (kind === "screen" ? "monitor" : "window"))) {
+      if (pc !== this.pc || epoch !== this.mediaEpoch || this.closing || (this.api.capabilities.windows && surface && surface !== (kind === "screen" ? "monitor" : "window"))) {
         track.stop();
         this.ev.onError(tr("共享来源已更改，请重新选择。", "The capture source changed. Choose it again."));
         return false;
@@ -261,7 +322,7 @@ export class LiveClient {
       const actualKind = surface === "monitor" ? "screen" : surface === "window" ? "window" : kind;
       const actualLabel = sourceId === "system" ? (track.label && !/^(screen|window):/.test(track.label) ? track.label : actualKind === "window" ? tr("所选窗口", "Selected window") : tr("整个桌面", "Whole desktop")) : label;
       await this.useVideo(track, actualKind, actualLabel);
-      return true;
+      return this.video === track;
     } catch (e) {
       this.ev.onError(this.api.capabilities.windows
         ? tr("无法共享所选画面，请确认屏幕或窗口仍然可用，然后重新选择。", "Check that the screen or window is still available and choose it again.")
@@ -271,13 +332,18 @@ export class LiveClient {
   }
 
   async stopShare(): Promise<void> {
+    this.mediaEpoch++;
     const old = this.video;
     this.video = null;
+    this.camera?.stop();
+    this.camera = null;
+    this.layout = DEFAULT_LAYOUT;
+    this.shareLabel = null;
     this.shareKind = "none";
     if (this.api.capabilities.windows) this.ev.onShare("none", null, null);
-    await this.videoSender?.replaceTrack(null).catch(() => undefined);
     this.mixer?.clear();
     old?.stop();
+    await this.videoSender?.replaceTrack(null).catch(() => undefined);
     if (!this.api.capabilities.windows) this.ev.onShare("none", null, null);
   }
 
@@ -294,9 +360,7 @@ export class LiveClient {
     return true;
   }
 
-  private async useVideo(track: MediaStreamTrack, kind: ShareKind, label: string): Promise<void> {
-    const old = this.video;
-    // The sender always carries the mixer's fixed-size track; only the drawn source changes.
+  private async ensureMixer(): Promise<void> {
     if (!this.mixer) {
       this.mixer = new VideoMixer();
       this.mixer.onBlackChange = (black) => {
@@ -310,8 +374,6 @@ export class LiveClient {
         }
       };
     }
-    await this.mixer.setSource(track);
-    this.mixer.setMasks(kind === "screen" ? this.masks : []);
     if (this.videoSender!.track !== this.mixer.track) {
       await this.videoSender!.replaceTrack(this.mixer.track);
       // Screens carry small text: keep resolution and drop frame rate under constrained bandwidth
@@ -324,9 +386,25 @@ export class LiveClient {
       } catch {
         /* best effort */
       }
-      this.mixer.track.contentHint = "detail";
+      if (this.mixer) this.mixer.track.contentHint = "detail";
+    }
+  }
+
+  private async useVideo(track: MediaStreamTrack, kind: ShareKind, label: string): Promise<void> {
+    const epoch = this.mediaEpoch;
+    const old = this.video;
+    try {
+      await this.ensureMixer();
+      if (!this.mixer || epoch !== this.mediaEpoch) return track.stop();
+      this.mixer.setMasks(kind === "screen" ? this.masks : []);
+      await this.mixer.setSource(track);
+      if (epoch !== this.mediaEpoch) return track.stop();
+    } catch (error) {
+      track.stop();
+      throw error;
     }
     this.video = track;
+    this.shareLabel = label;
     this.shareKind = kind;
     old?.stop();
     track.addEventListener("ended", () => {
@@ -337,18 +415,20 @@ export class LiveClient {
       track.addEventListener("mute", () => { if (this.video === track) void this.stopShare(); });
       if (track.readyState !== "live" || track.muted) return void this.stopShare();
     }
-    this.ev.onShare(kind, label, track);
+    this.publishShare();
   }
 
   /** Captured size of the current source (for mapping frame coordinates back to the screen). */
   sourceSize(): { srcW?: number; srcH?: number } {
+    if (this.mixer && !this.mixer.screenFillsFrame) return {};
     const st = this.video?.getSettings();
     return st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {};
   }
 
   /** Still frame of the shared source as a JPEG data URL, for delegated Codex tasks. */
   async keyframe(): Promise<string | null> {
-    const track = this.video;
+    if (cameraOnly(this.layout)) return null;
+    const track = this.video ?? this.camera;
     if (!track || track.readyState !== "live") return null;
     const v = document.createElement("video");
     v.muted = true;
@@ -356,6 +436,7 @@ export class LiveClient {
     try {
       await v.play();
       await new Promise((r) => (v.readyState >= 2 ? r(null) : v.addEventListener("loadeddata", () => r(null), { once: true })));
+      if (cameraOnly(this.layout) || track !== (this.video ?? this.camera) || track.readyState !== "live") return null;
       const scale = Math.min(1, 1920 / (v.videoWidth || 1920));
       const c = document.createElement("canvas");
       c.width = Math.round((v.videoWidth || 1280) * scale);
@@ -461,8 +542,14 @@ export class LiveClient {
       /* ignore */
     }
     pc.close();
+    this.mediaEpoch++;
     this.mic?.getTracks().forEach((t) => t.stop());
     this.video?.stop();
+    const hadCamera = !!this.camera;
+    this.camera?.stop();
+    this.camera = null;
+    this.shareLabel = null;
+    this.layout = DEFAULT_LAYOUT;
     this.silent?.track.stop();
     void this.silent?.ctx.close().catch(() => undefined);
     this.mixer?.dispose();
@@ -480,7 +567,7 @@ export class LiveClient {
     this.audioEl.srcObject = null;
     this.micEnabled = false;
     this.ev.onMicMuted(false);
-    if (this.shareKind !== "none") {
+    if (this.shareKind !== "none" || hadCamera) {
       this.shareKind = "none";
       this.ev.onShare("none", null, null);
     }

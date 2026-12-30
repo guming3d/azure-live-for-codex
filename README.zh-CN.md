@@ -125,12 +125,18 @@ Skydive 的核心是一个**规划循环**（`src/main/planner`）：
 1. 安装 Node.js 24 和原生 [Codex CLI](https://developers.openai.com/codex/windows/)。把 `codex.exe` 所在目录加入 `PATH`，或在应用设置中填写完整路径。在 `%USERPROFILE%\.codex\config.toml`（或 `CODEX_HOME` 下的 `config.toml`）中配置 Azure provider，确保同一资源上有可用的 GPT-Live 部署。按 `env_key` 指定的名称设置 Windows 用户环境变量。如果未设置 `AZURE_OPENAI_API_KEY`，应用也会读取解压后与 `.exe` 同目录的 `.env` 文件；本地构建可直接使用仓库根目录的 `.env`。请勿分享此文件。
 2. 在仓库根目录用 PowerShell 或 Git Bash 依次运行 `npm ci` 和 `npm run make:win`。完整解压 `out\make\zip\win32\x64` 下的 ZIP，再打开 `Azure Live for Codex.exe`。预览版尚未签名。
 3. 选择项目后，直接输入任务交给 Codex，或开始语音通话，点 **+** 共享窗口、摄像头或整个屏幕。仅共享画面不会开启桌面操作。
-4. 使用 **Skydive** 前，先配置规划模型（默认 `gpt-6.1-terra`）和 [Microsoft Decision](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)（默认部署名 `Decision-1.1`）。Decision 默认使用 Microsoft Entra ID，可通过 `az login` 在本机登录。点击 **Skydive** 或按 **Ctrl+Alt+Space**，选择屏幕后会接通语音并共享整个屏幕。Windows 版不会自动遮挡敏感信息，请先隐藏不想共享的内容。
+4. 使用 **Skydive** 前，先配置 `gpt-realtime-2.1`、`gpt-6.1-terra`、`gpt-6.3-astra` 和 [Microsoft Decision](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision)（默认部署名 `Decision-1.1`）。Decision 和 Realtime 默认使用 Microsoft Entra ID，可通过 `az login` 在本机登录。点击 **Skydive** 或按 **Ctrl+Alt+Space**，选择屏幕后会接通语音并共享整个屏幕。Windows 版不会自动遮挡敏感信息，请先隐藏不想共享的内容。
 5. **桌面控制**默认关闭。在悬浮栏打开开关，再说出指令。Skydive 就能在本次通话中跨应用操作所选屏幕。若只想授权一个窗口或一条指令，请在**设置 → Skydive → 高级 → 桌面控制**中选**手动选择授权范围**。选**从不允许**可禁用桌面控制。
 
-Decision 判断是交给 Codex、操作 Windows，还是直接对话。每次判断都需额外调用一次模型，只发送你说的话或输入的文字，追问时会附上简短的任务上下文。Skydive 不会向 Decision 发送截图或窗口内容。判断结果的概率低于 70% 时，Skydive 会请你补充说明。Decision 不可用时，不执行操作。
+点击**摄像头**按钮，即可在共享屏幕上叠加摄像头画面。点布局按钮，或说“对调”“并排”“只看屏幕”“只看摄像头”来切换布局。语音只能调整已开启的画面，不能打开摄像头。点击共享来源可收起预览，不会停止共享。拖动悬浮栏不会切换共享屏幕。**只看摄像头**会撤销桌面控制权限。重新显示屏幕后，需点**继续**并重新授权。屏幕隐藏时关闭摄像头，两路画面都会停止共享。
 
-Decision 默认使用 Codex provider 的 Foundry 地址。如需更改，可在 `.env` 或 Windows 用户环境变量中设置 `AZURE_DECISION_ENDPOINT`（如 `https://your-resource.services.ai.azure.com/providers/microsoft`）和 `AZURE_DECISION_DEPLOYMENT`。还可设置 `AZURE_DECISION_MIN_CONFIDENCE`（默认 `0.7`）、`AZURE_DECISION_TIMEOUT_MS`（默认 `15000`），或用 `AZURE_DECISION_AUTH=api-key` 复用 provider 的密钥（仅限同一主机）。
+Skydive 调用一次 Decision，根据你的指令和追问时附带的简短上下文分配任务。一般问题由 GPT-Live 回答，项目任务经你确认后交给 Codex。**GPT-Realtime** 负责选择你点名的单个控件，**Terra** 规划常规操作，**Astra** 规划跨应用复制数据等复杂任务。置信度低于 70% 时，Skydive 会请你补充说明。判断失败时，不执行操作。
+
+例如，说“点击‘预览’按钮”时，Realtime 只会收到指令和控件的编号、名称、类型，不会收到截图或输入框里的内容。只有一个控件符合要求，且你在本机点击**执行**后，Skydive 才会操作。如果 Windows 无法核实结果，请查看目标应用。Skydive 不会重复点击。
+
+Windows 逐步核实操作后，Decision 会根据原始指令和已核实的操作摘要（如涉及的应用、复制的行数），判断整个任务是否完成。Skydive 不会向 Decision 发送截图、窗口内容或控件中的值。完成概率低于 85% 时，原规划模型会再做一次只读检查，指出哪些要求尚未得到确认。结果不明确时，不会重复写入或转交 Codex。能直接识别的应用启动、切换和窗口排列指令只在本机核实结果。
+
+常规任务的规划模型可在设置中修改。在 `.env` 或 Windows 用户环境变量中，用 `AZURE_SKYDIVE_COMPLEX_PLANNER` 指定复杂任务的规划模型部署名，用 `AZURE_SKYDIVE_REALTIME_DEPLOYMENT` 指定 Realtime 部署名。Realtime 使用 Codex provider 的主机（`AZURE_SKYDIVE_REALTIME_TIMEOUT_MS=10000`）。Decision 默认使用同一 Foundry 主机，可用 `AZURE_DECISION_ENDPOINT`（如 `https://your-resource.services.ai.azure.com/providers/microsoft`）和 `AZURE_DECISION_DEPLOYMENT` 更改，也可用 `AZURE_DECISION_AUTH=api-key` 复用同一主机的密钥。任务分配的默认设置为 `AZURE_DECISION_MIN_CONFIDENCE=0.7`、`AZURE_DECISION_TIMEOUT_MS=15000`；完成检查的默认设置为 `AZURE_DECISION_MIN_COMPLETION=0.85`、`AZURE_DECISION_COMPLETION_TIMEOUT_MS=8000`。
 
 可以试试“把 Edge 放在左边，Excel 放在右边”。Skydive 可以启动受支持的应用，切换、最小化、最大化和还原窗口，打开“开始”菜单，也可以跨应用操作。打开“显示”“声音”或“蓝牙和设备”设置页面前需要点**执行**，不会修改设置。跨应用复制时，请先核对来源、目标和内容，再点**执行**。输入文字、使用快捷键和敏感操作也需要点击确认，不能用语音授权。
 

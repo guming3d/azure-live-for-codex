@@ -157,6 +157,8 @@ export type ShareKind = "none" | "camera" | "window" | "screen";
 export interface ShareState {
   kind: ShareKind;
   label: string | null;
+  /** Present only when both the selected source and the camera are enabled. */
+  layout?: import("./layout").LayoutState;
   /** Captured video size, used to map Skydive's frame coordinates back to the screen. */
   srcW?: number;
   srcH?: number;
@@ -276,6 +278,7 @@ export interface AppState {
   };
   live: {
     status: LiveStatus;
+    micMuted?: boolean;
     sessionId: string | null;
     model: string | null;
     withVideo: boolean;
@@ -321,6 +324,9 @@ export interface RendererApi {
   liveEvent(sessionId: string, event: unknown): void;
   liveEnded(sessionId: string, reason: string): void;
   shareChanged(share: ShareState): void;
+  liveMic(muted: boolean): void;
+  previewFrame(sessionId: string, frame: string | null): void;
+  onPreview(cb: (frame: string | null) => void): () => void;
   listCaptureSources(kind: "window" | "screen"): Promise<CaptureSource[]>;
   selectCaptureSource(id: string): Promise<void>;
   requestMediaAccess(kind: "microphone" | "camera"): Promise<boolean>;
@@ -343,7 +349,7 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "activate" | "control" | "enableDesktop" | "revoke" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  skydive(cmd: "start" | "activate" | "control" | "enableDesktop" | "revoke" | "pause" | "resume" | "stop" | "toggleMic" | "showMain" | "camera" | "layout" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
   decideControl(decision: ControlDecision): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
@@ -357,6 +363,9 @@ export type UiCommand =
   | { type: "startVoice"; shareDesktop: boolean }
   | { type: "endVoice" }
   | { type: "toggleMic" }
+  | { type: "toggleCamera" }
+  | { type: "cycleLayout" }
+  | { type: "setLayout"; state: import("./layout").LayoutState }
   | { type: "interrupt" }
   /** P2: black boxes over password manager windows, as fractions of the shared frame. */
   | { type: "masks"; rects: { x: number; y: number; w: number; h: number }[] };
@@ -369,6 +378,8 @@ export const IPC = {
   liveEvent: "live:event",
   liveEnded: "live:ended",
   shareChanged: "live:shareChanged",
+  liveMic: "live:mic",
+  livePreview: "live:preview",
   listCaptureSources: "media:listSources",
   selectCaptureSource: "media:selectSource",
   requestMediaAccess: "media:requestAccess",

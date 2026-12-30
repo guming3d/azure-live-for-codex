@@ -18,6 +18,9 @@ const api: RendererApi = {
   liveEvent: (sessionId, event) => ipcRenderer.send(IPC.liveEvent, sessionId, event),
   liveEnded: (sessionId, reason) => ipcRenderer.send(IPC.liveEnded, sessionId, reason),
   shareChanged: (share) => ipcRenderer.send(IPC.shareChanged, share),
+  liveMic: (muted) => ipcRenderer.send(IPC.liveMic, muted),
+  previewFrame: (sessionId, frame) => ipcRenderer.send(IPC.livePreview, sessionId, frame),
+  onPreview: (cb) => on(IPC.livePreview, cb),
   listCaptureSources: (kind) => ipcRenderer.invoke(IPC.listCaptureSources, kind),
   selectCaptureSource: (id) => ipcRenderer.invoke(IPC.selectCaptureSource, id),
   requestMediaAccess: (kind) => ipcRenderer.invoke(IPC.requestMediaAccess, kind),
@@ -35,7 +38,7 @@ const api: RendererApi = {
   keyframeResult: (reqId, dataUrl) => ipcRenderer.send(IPC.keyframeResult, reqId, dataUrl),
   e2eAudio: () => ipcRenderer.invoke(IPC.e2eAudio),
   onShortcut: (cb) => on(IPC.shortcut, cb),
-  skydive: (cmd, source) => process.platform === "win32" && (cmd === "confirm" || cmd === "enableDesktop") && !navigator.userActivation.isActive
+  skydive: (cmd, source) => process.platform === "win32" && (cmd === "confirm" || cmd === "enableDesktop" || cmd === "camera") && !navigator.userActivation.isActive
     ? Promise.resolve() : ipcRenderer.invoke(IPC.skydive, cmd, source),
   decideControl: (decision) => decision.choice === "share" || navigator.userActivation.isActive
     ? ipcRenderer.invoke(IPC.decideControl, decision) : Promise.resolve(),
