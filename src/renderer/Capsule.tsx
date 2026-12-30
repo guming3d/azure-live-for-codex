@@ -1,5 +1,6 @@
 // Skydive's floating capsule (top-centre, always on top), modelled on the Codex desktop app's
 // Skydive control: what it is doing, mic, stop, and approvals without switching windows.
+import { layoutBadge, layoutName } from "../shared/layout";
 import { useEffect, useRef, useState } from "react";
 import type { AppState } from "../shared/types";
 import { Icon } from "./components/Icon";
@@ -39,6 +40,10 @@ function ConfirmBar({ text, expiresAt, auto }: { text: string; expiresAt: number
 
 export function Capsule() {
   const [s, setS] = useState<AppState | null>(null);
+  // The picture GPT-Live receives, sent by the main window while SkyLive runs; shown below, or folded away.
+  const [preview, setPreview] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(() => { try { return localStorage.getItem("capPreview") !== "0"; } catch { return true; } });
+  useEffect(() => api.onPreview((d) => setPreview(d)), []);
   useEffect(() => {
     const take = (st: AppState | null) => { if (st?.lang) setLang(st.lang); setS(st); };
     void api.getState().then(take);
@@ -70,21 +75,47 @@ export function Capsule() {
   // A pending confirmation wins: the user must see that the app is waiting for them, not that it is busy.
   const line = confirm ? tr("等你确认", "Waiting for you to confirm") : sky.phase === "acting" || sky.phase === "starting" || sky.phase === "blocked" || sky.phase === "error" ? sky.message : (lastLive ?? sky.message);
   const approval = s.approvals[0];
+  const lay = { layout: s.share.layout ?? "pip", main: s.share.main ?? "screen" };
 
   return (
     <div className="capsule-root" ref={root}>
+      {/* One look tells what is on and what each button does (owner, 2026-12-30): a status row, a row of labelled
+          controls whose look shows their state, and the picture GPT-Live receives. */}
       <div className={`capsule ${sky.phase}`}>
-        <div className={`mini-orb ${sky.phase}`} />
-        <div className="capsule-text ellipsis" title={line ?? ""}>{line ?? "SkyLive"}</div>
-        {s.share.kind !== "none" && (
-          <span className="cap-tag" title={tr("正在发给 Azure 上的 GPT-Live（设置里有完整说明）", "Being sent to GPT-Live on Azure (details in Settings)")}>{s.share.kind === "camera" ? tr("摄像头", "Camera") : s.share.kind === "screen" && s.share.label && !/^(Entire screen|整个桌面|Screen|屏幕)$/i.test(s.share.label) ? s.share.label : s.share.kind === "window" ? tr("窗口", "Window") : tr("屏幕", "Screen")} → Azure</span>
-        )}
-        <span className="cap-tag mode" title={tr("操作方式（在设置里改）", "Act mode (change it in Settings)")}>{({ background: tr("后台", "Background"), drive: tr("前台", "Foreground"), dryRun: tr("演练", "Rehearse"), guide: tr("引导", "Guide") })[s.settings.skydiveActMode ?? "background"]}</span>
-        {/* Its state shows: the icon did not change when it was clicked, so it seemed to do nothing (owner, 2026-12-29). */}
-        <button className={`cap-btn ${s.live.micMuted ? "muted" : ""}`} title={s.live.micMuted ? tr("麦克风已静音：点一下恢复", "Microphone muted: click to unmute") : tr("麦克风开着：点一下静音", "Microphone on: click to mute")} onClick={() => void api.skydive("toggleMic")}><Icon name={s.live.micMuted ? "mic-off" : "mic"} size={16} /></button>
-        <button className="cap-btn" title={tr("打开 / 收起 Azure Live 主窗口", "Show / hide the Azure Live window")} onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
-        <button className="cap-btn stop" title={tr(`停止 SkyLive（${s.settings.skydiveShortcut} 或 Esc）`, `Stop SkyLive (${s.settings.skydiveShortcut} or Esc)`)} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
+        <div className="cap-top">
+          <div className={`mini-orb ${sky.phase}`} />
+          <div className="capsule-text ellipsis" title={line ?? ""}>{line ?? "SkyLive"}</div>
+          <button className="cap-btn stop" title={tr(`停止 SkyLive（${s.settings.skydiveShortcut} 或 Esc）`, `Stop SkyLive (${s.settings.skydiveShortcut} or Esc)`)} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
+        </div>
+        <div className="cap-controls">
+          <button className={`cap-chip ${s.live.micMuted ? "off-red" : "on"}`} title={s.live.micMuted ? tr("麦克风已静音：点一下恢复", "Microphone muted: click to unmute") : tr("麦克风开着：点一下静音", "Microphone on: click to mute")} onClick={() => void api.skydive("toggleMic")}>
+            <Icon name={s.live.micMuted ? "mic-off" : "mic"} size={14} />{s.live.micMuted ? tr("已静音", "Muted") : tr("麦克风", "Mic")}
+          </button>
+          <button className={`cap-chip ${s.share.cameraOn ? "on" : ""}`} title={s.share.cameraOn ? tr("摄像头开着：点一下关掉", "Camera on: click to turn it off") : tr("摄像头关着：点一下打开（和屏幕一起画中画）", "Camera off: click to turn it on (picture-in-picture with the screen)")} onClick={() => void api.skydive("camera")}>
+            <Icon name={s.share.cameraOn ? "camera" : "camera-off"} size={14} />{s.share.cameraOn ? tr("摄像头 开", "Camera on") : tr("摄像头 关", "Camera off")}
+          </button>
+          <span className={`cap-chip static ${s.share.kind !== "none" ? "on" : ""}`} title={tr("GPT-Live 现在看到的", "What GPT-Live sees now")}>
+            <Icon name="monitor" size={14} />{shareText(s)}
+          </span>
+          {s.share.camera && (
+            <button className="cap-chip on" title={tr(`画面布局：${layoutName(lay, true)}（点一下换下一种；也可以说“并排 / 对调 / 只看屏幕”）`, `Layout: ${layoutName(lay, false)} (click for the next; or say "side by side", "swap", "screen only")`)} onClick={() => void api.skydive("layout")}>
+              <Icon name={layoutBadge(lay, true).icon} size={14} />{tr(layoutBadge(lay, true).label, layoutBadge(lay, false).label)}
+            </button>
+          )}
+          <button className="cap-chip" title={tr("打开 / 收起 Azure Live 主窗口", "Show / hide the Azure Live window")} onClick={() => void api.skydive("showMain")}>
+            <Icon name="window" size={14} />{tr("主窗口", "Window")}
+          </button>
+        </div>
       </div>
+      {preview && (
+        <div className="cap-preview">
+          <div className="cap-preview-head">
+            <span>{tr("GPT-Live 正在看：", "GPT-Live sees: ")}{shareText(s)}{s.share.camera ? tr(`（${layoutBadge(lay, true).label}）`, ` (${layoutBadge(lay, false).label})`) : ""}</span>
+            <button className="link" onClick={() => setShowPreview((v) => { try { localStorage.setItem("capPreview", v ? "0" : "1"); } catch { /* private window */ } return !v; })}>{showPreview ? tr("收起", "Hide") : tr("展开", "Show")}</button>
+          </div>
+          {showPreview && <img src={preview} alt="" />}
+        </div>
+      )}
       {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} auto={Boolean(confirm.auto)} />}
       {approval && (
         <div className="capsule-approval">
@@ -99,4 +130,12 @@ export function Capsule() {
       )}
     </div>
   );
+}
+
+/** What GPT-Live sees, in a few words: "屏幕 + 摄像头", "屏幕", "窗口", "摄像头", "没有共享". */
+function shareText(s: AppState): string {
+  const k = s.share.kind;
+  const named = k === "screen" && s.share.label && !/^(Entire screen|整个桌面|Screen|屏幕)$/i.test(s.share.label) ? s.share.label : null;
+  const base = k === "screen" ? named ?? tr("屏幕", "Screen") : k === "window" ? tr("窗口", "Window") : k === "camera" ? tr("摄像头", "Camera") : tr("没有共享画面", "Nothing shared");
+  return s.share.camera ? tr(`${base} + 摄像头`, `${base} + camera`) : base;
 }

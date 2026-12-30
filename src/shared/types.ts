@@ -171,6 +171,12 @@ export type ShareKind = "none" | "camera" | "window" | "screen";
 export interface ShareState {
   kind: ShareKind;
   label: string | null;
+  /** The camera is on next to the shared screen, and how they share the picture (src/shared/layout.ts). */
+  camera?: boolean;
+  /** The camera is on (alone or with the screen). */
+  cameraOn?: boolean;
+  layout?: "pip" | "side" | "single";
+  main?: "screen" | "camera";
   /** Captured video size, used to map Skydive's frame coordinates back to the screen. */
   srcW?: number;
   srcH?: number;
@@ -314,6 +320,9 @@ export interface RendererApi {
   liveEvent(sessionId: string, event: unknown): void;
   liveEnded(sessionId: string, reason: string): void;
   liveMic(muted: boolean): void;
+  /** The picture GPT-Live receives, small, for the capsule (null: nothing shared). */
+  previewFrame(dataUrl: string | null): void;
+  onPreview(cb: (dataUrl: string | null) => void): () => void;
   shareChanged(share: ShareState): void;
   listCaptureSources(kind: "window" | "screen"): Promise<CaptureSource[]>;
   selectCaptureSource(id: string): Promise<void>;
@@ -339,7 +348,7 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "layout" | "camera" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
@@ -349,6 +358,10 @@ export interface RendererApi {
 
 export type UiCommand =
   | { type: "startVoice"; shareDesktop: boolean; displayId?: string; label?: string }
+  /** The screen and the camera: a layout (a voice command), or the next one (the layout button). */
+  | { type: "setLayout"; layout: "pip" | "side" | "single"; main: "screen" | "camera" }
+  | { type: "cycleLayout" }
+  | { type: "toggleCamera" }
   /** SkyLive: the capsule was dragged to another display; the shared screen follows it. */
   | { type: "shareDisplay"; displayId: string; label: string }
   | { type: "endVoice" }
@@ -365,6 +378,7 @@ export const IPC = {
   liveEvent: "live:event",
   liveEnded: "live:ended",
   liveMic: "live:mic",
+  livePreview: "live:preview",
   shareChanged: "live:shareChanged",
   listCaptureSources: "media:listSources",
   selectCaptureSource: "media:selectSource",

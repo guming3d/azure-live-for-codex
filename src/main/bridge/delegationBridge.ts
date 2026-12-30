@@ -27,6 +27,8 @@ export interface StartTurnParams {
 }
 
 export interface BridgeDeps {
+  /** The user's current words so far (the whole bubble) after each new piece, with the bubble's id. */
+  onUserText?(text: string, id: number): void;
   /** Send an event on the current Live session's data channel. */
   sendLive(event: Record<string, unknown>): void;
   ensureThread(): Promise<string>;
@@ -206,6 +208,7 @@ export class DelegationBridge {
         this.userDeltas.push(String(ev.delta ?? ""));
         this.lastUserDeltaAt = this.deps.now();
         this.deps.onUserSpeech?.();
+        { const last = [...this.transcript].reverse().find((e) => e.role === "user"); if (last) this.deps.onUserText?.(last.text, last.id); }
         this.scheduleAutoRoute(sessionId);
         this.deps.onChange();
         break;

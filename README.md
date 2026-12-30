@@ -28,9 +28,11 @@ The app does two things, and the **SkyLive** switch is the line between them: wh
 
 So the line is not voice or screen: both functions talk, look and listen. It is who acts: with SkyLive off the app never touches your apps itself; turning it on holds the desktop (no other agent acts at the same time) and brings the capsule, the confirmations and Esc-twice stop, which is why the app acts only then.
 
-**SkyLive runs from its capsule.** Turning it on hides the main window, so the whole screen it works on shows; the capsule sits at the top of every desktop, full-screen apps included. Its buttons: the microphone (it shows when muted), the main window (one click shows it, the next hides it) and stop (SkyLive, the call and the capsule go at once). Hanging up in the main window stops SkyLive too.
+**SkyLive runs from its capsule.** Turning it on hides the main window, so the whole screen it works on shows; the capsule sits at the top of every desktop, full-screen apps included. Its buttons are labelled and show their state: the microphone (red with a slash when muted), the camera, what is shared, the layout (with the camera on), the main window (one click shows it, the next hides it) and stop (SkyLive, the call and the capsule go at once). Hanging up in the main window stops SkyLive too.
 
 **What you see, what GPT-Live sees and where SkyLive acts are one.** GPT-Live sees the display the capsule is on: it starts on the display your mouse is on, and dragging the capsule to another display moves the share there. SkyLive acts on the desktop you are on; when the app it has to press or type in has its window on another desktop, minimized or in another Stage Manager group, it brings that window into view first (macOS takes you to that desktop, and the capsule says so), and when the window is on another display, the capsule and the share go there. Shortcut actions (AppleScript) change nothing on screen and switch nothing.
+
+**The screen and the camera at once.** With both on, GPT-Live gets one picture in one of three layouts: picture-in-picture (default: the screen fills it, the camera is a small window bottom right; swap them to see the camera big), side by side, or one alone. Switch with the layout button (in the capsule, and next to **+** in the window; it names the layout) or say "picture in picture", "side by side", "swap", "screen only", "look at the camera" (the whole sentence must be the command, so "what is on the screen?" stays a question). The capsule shows the picture GPT-Live receives and what it is.
 
 ## Four ways to use it
 
@@ -210,7 +212,7 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.12.0**, each case counted by its latest result:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.13.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|

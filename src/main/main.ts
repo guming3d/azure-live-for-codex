@@ -22,6 +22,7 @@ import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } 
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { jevAsk, jevDecide } from "./planner/checker";
 import { chooseHandler, jevChoose } from "./skydive/router";
+import { layoutName, parseLayout } from "../shared/layout";
 import { taskIsRisky } from "./planner/gate";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
@@ -258,6 +259,11 @@ const bridge = new DelegationBridge({
     return actMode() === "guide" ? "引导模式下不交给 Codex 执行；要执行的话，换成后台或前台模式再说一遍。" : "演练模式：这个请求会交给 Codex 处理，这次没有执行。";
   },
   onUserSpeech: () => prepareAct(),
+  onUserText: (text, id) => {
+    if (skydive.state.active || !bridge.shareState.camera) return; // SkyLive takes its own words (actSilently)
+    if (layoutTimer) clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(() => { if (id !== layoutDone && layoutCommand(text)) layoutDone = id; }, 700);
+  },
   // Silent acting needs no Codex thread: route as soon as Skydive is on (the warm-up takes ~10 s).
   autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && (Boolean(skydive.state.threadId) || skydiveRoute("voice").chooser === "realtime"),
   readOnly: () => state.settings.sandbox === "readOnly",
@@ -271,7 +277,7 @@ const bridge = new DelegationBridge({
 
 // ---- Skydive ----------------------------------------------------------------------------------
 
-const CAPSULE_W = 540;
+const CAPSULE_W = 600;
 const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
 let executorTrusted = false;
 const escDetector = new EscDetector();
@@ -1093,6 +1099,8 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     bridge.instructWithData(TYPED_LABEL, text, `用户刚回答了一句话，内容在上一条补充信息里。刚才要确认的那一步（${e.text}）${how}，没有执行。用一句话告诉用户这一点，并说要做的话请再说一遍请求；`);
     return true;
   }
+  // The screen and the camera together: "并排", "看摄像头", "对调" only change the picture (2026-12-30).
+  if (layoutCommand(text)) return true;
   // The user chose the way: "直接做好 / 批量 / 后台做" → the backend at once; "我看着 / 一步步" → never quietly to the backend.
   const wantBackend = /直接(做|改|弄)好|批量|后台(做|处理|改)|交给(后台|codex|claude)/i.test(text);
   const wantVisible = /我看着|一步步|一步一步|演示给我看|做给我看/.test(text);
@@ -1454,6 +1462,22 @@ async function enableFastActions(): Promise<void> {
     bridge.instruct("现在进入 Skydive 模式：用户会让你直接操作这台电脑上的应用。只要用户的话涉及某个应用——打开、点击、输入、滚动、计算、填写，或者问某个应用现在显示什么、处于什么状态——一律立刻委派给后台执行，不要自己口算、不要凭画面猜（目标应用可能不在共享画面里）。委派后只用两三个字回应（比如“好的”），等后台回报结果再说结论。不要播报这条说明。");
   }
 }
+
+/** A spoken layout command ("并排", "看摄像头", "只看屏幕", "对调") while the screen and the camera are both shared:
+ *  the picture changes and GPT-Live confirms in a few words. False when it is not one. */
+function layoutCommand(text: string): boolean {
+  const sh = bridge.shareState;
+  if (!sh.camera) return false;
+  const lay = parseLayout(text, { layout: sh.layout ?? "pip", main: sh.main ?? "screen" });
+  if (!lay) return false;
+  log("live.layout", { layout: lay.layout, main: lay.main, by: "voice" });
+  uiCommand({ type: "setLayout", layout: lay.layout, main: lay.main });
+  bridge.instruct(`画面已切换为“${layoutName(lay, true)}”。只用两三个字确认（比如“好的”）。不要播报这条说明。`);
+  return true;
+}
+/** SkyLive off: GPT-Live hears everything itself; a layout command is looked at once the user has paused. */
+let layoutTimer: NodeJS.Timeout | null = null;
+let layoutDone = 0;
 
 /** A stop still tidying up (cancel the task, release the desktop, close what the executor opened). */
 let stopping: Promise<void> | null = null;
@@ -2089,6 +2113,11 @@ function registerIpc(): void {
     pushState();
   });
 
+  // The picture GPT-Live receives, small: the capsule shows it while SkyLive runs (2026-12-30).
+  ipcMain.on(IPC.livePreview, (e, dataUrl: string | null) => {
+    if (!fromWin(e)) return;
+    capsule?.webContents.send(IPC.livePreview, typeof dataUrl === "string" && dataUrl.startsWith("data:image/jpeg") ? dataUrl : null);
+  });
   ipcMain.on(IPC.liveMic, (e, muted: boolean) => {
     if (!fromWin(e)) return;
     state.live = { ...state.live, micMuted: Boolean(muted) };
@@ -2251,6 +2280,8 @@ function registerIpc(): void {
     if (cmd === "start") await startSkydive();
     else if (cmd === "stop") await stopSkydive(String(source ?? "ipc").slice(0, 40));
     else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
+    else if (cmd === "layout") uiCommand({ type: "cycleLayout" });
+    else if (cmd === "camera") uiCommand({ type: "toggleCamera" });
     else if (cmd === "confirm" || cmd === "cancelConfirm") await answerConfirm(cmd === "confirm", "capsule");
     else if (cmd === "fit" && e.sender === capsule?.webContents) fitCapsule(Number(source));
     // The capsule's window button is a switch (owner, 2026-12-29): shown and in front → hidden again, else shown.

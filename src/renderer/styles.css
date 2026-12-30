@@ -249,7 +249,7 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 /* Never wider than the window: a long line (a command, a file path) once made the grid as wide as the text and
    pushed the mic / stop / 允许 buttons out of the window (2026-12-26). */
 .capsule-root > * { min-width: 0; box-sizing: border-box; }
-.capsule { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px 0 14px; border-radius: 30px; background: rgba(20, 24, 32, 0.88); color: #f2f5f8; backdrop-filter: blur(18px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
+.capsule { -webkit-app-region: drag; display: grid; gap: 8px; padding: 10px 12px 10px 14px; border-radius: 22px; background: rgba(20, 24, 32, 0.88); color: #f2f5f8; backdrop-filter: blur(18px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
 .capsule > button { -webkit-app-region: no-drag; }
 .capsule-text { flex: 1; min-width: 0; font-size: 13.5px; }
 .capsule > .cap-btn, .capsule > .cap-tag, .capsule > .mini-orb { flex: none; }
@@ -327,3 +327,20 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .topbar { min-width: 0; overflow: hidden; }
 .topbar > * { min-width: 0; flex-shrink: 1; }
 .topbar .title, .topbar .chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The capsule's two rows and its preview (2026-12-30). */
+.cap-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cap-top > .mini-orb, .cap-top > .cap-btn { flex: none; }
+.cap-top > .cap-btn { -webkit-app-region: no-drag; }
+.cap-controls { display: flex; flex-wrap: wrap; gap: 6px; -webkit-app-region: no-drag; }
+.cap-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06); color: rgba(242, 245, 248, 0.8); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.cap-chip:hover { background: rgba(255, 255, 255, 0.14); }
+.cap-chip.on { background: rgba(80, 230, 255, 0.16); border-color: rgba(80, 230, 255, 0.55); color: #e8fbff; }
+.cap-chip.off-red { background: rgba(209, 52, 56, 0.85); border-color: rgba(255, 120, 120, 0.7); color: #fff; }
+.cap-chip.static { cursor: default; max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+.cap-chip.static:hover { background: rgba(80, 230, 255, 0.16); }
+.cap-preview { -webkit-app-region: no-drag; background: rgba(20, 24, 32, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 8px 10px 10px; display: grid; gap: 6px; color: #f2f5f8; font-size: 12px; }
+.cap-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cap-preview-head .link { color: #8fd8ff; background: none; border: 0; cursor: pointer; font-size: 12px; }
+.cap-preview img { width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; display: block; background: #000; }

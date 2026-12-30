@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.13.0 (2026-12-30)
+
+### Added
+- The screen and the camera together in the one picture GPT-Live receives, in three layouts: picture-in-picture
+  (default: the screen fills it, the camera a window bottom right; it can be swapped), side by side, or one alone.
+  Switched by a button (in the capsule and next to + in the window, naming the layout) or by voice ("画中画", "并排",
+  "对调", "只看屏幕", "看摄像头", English too; the whole sentence must be the command). GPT-Live is told what is where;
+  the password masks stay on the screen part; point-and-click counts only while the screen fills the picture.
+- Turning the camera on joins the shared screen instead of replacing it; "Turn off the camera" keeps the screen.
+- The capsule shows the picture GPT-Live receives (a still twice a second), with a line saying what it sees; it folds.
+
+### Changed
+- The capsule has two rows: the status and stop; then labelled controls whose look shows their state — microphone
+  (red with a slash when muted), camera (on / off with a slash), what is shared, the layout, the main window.
+- The window's preview shows the picture as sent (the layout drawn), not the raw screen.
+
 ## 0.2.12.0 (2026-12-30)
 
 What you see, what GPT-Live sees and where SkyLive acts are one desktop and one display (owner, 2026-12-29).

@@ -1,5 +1,6 @@
 // WebRTC side of a GPT-Live session. Media goes straight to Azure; the SDP exchange goes through the
 // main process (which holds the key). Every data-channel event is forwarded to the main process.
+import { DEFAULT_LAYOUT, layoutNote, type LayoutState } from "../../shared/layout";
 import type { RendererApi, ShareKind } from "../../shared/types";
 import { VideoMixer } from "./VideoMixer";
 import { tr } from "../../shared/i18n";
@@ -10,6 +11,8 @@ export interface LiveClientEvents {
   /** The mute button shows the user's own choice only: a call ending is not "muted" (the button flashed red at every
    *  hang-up, and stayed red when the app missed the hang-up, 2026-12-28). */
   onMicMuted(muted: boolean): void;
+  /** The screen and the camera together: how they share the picture (the layout button shows it). */
+  onLayout?(state: LayoutState, camera: boolean, screen: boolean): void;
   onError(message: string): void;
 }
 
@@ -40,8 +43,44 @@ export class LiveClient {
     return this.mixer?.maskCount ?? 0;
   }
   private shareKind: ShareKind = "none";
+  /** The camera, shown with the shared screen (picture-in-picture by default), or alone. */
+  private cam: MediaStreamTrack | null = null;
+  private layoutState: LayoutState = DEFAULT_LAYOUT;
+  private shareLabel: string | null = null;
   /** What is being shared now (none, a window, a screen, the camera). */
-  get sharing(): ShareKind { return this.shareKind; }
+  get sharing(): ShareKind { return this.video ? this.shareKind : this.cam ? "camera" : "none"; }
+  get layout(): LayoutState { return this.layoutState; }
+  get shareName(): string | null { return this.shareLabel; }
+  /** The picture GPT-Live receives (the layout drawn), for the preview. */
+  /** A small still of that picture (the capsule shows it while SkyLive runs). */
+  previewFrame(): string | null { return this.mixer && (this.video || this.cam) ? this.mixer.snapshot() : null; }
+  get outputTrack(): MediaStreamTrack | null { return this.mixer && (this.video || this.cam) ? this.mixer.track : null; }
+  get cameraOn(): boolean { return Boolean(this.cam); }
+  get screenOn(): boolean { return Boolean(this.video); }
+
+  /** How the screen and the camera share the picture; GPT-Live is told what is where. */
+  setLayout(s: LayoutState): void {
+    this.layoutState = s;
+    this.mixer?.setLayout(s);
+    this.tellLayout();
+    this.ev.onLayout?.(s, Boolean(this.cam), Boolean(this.video));
+  }
+
+  private tellLayout(): void {
+    const note = tr(layoutNote(this.layoutState, Boolean(this.cam), Boolean(this.video), true), layoutNote(this.layoutState, Boolean(this.cam), Boolean(this.video), false));
+    if (note) this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: `${note}${tr("不要播报这个变化。", " Don't announce this change.")}` });
+  }
+
+  /** The camera off, the shared screen (if any) stays. */
+  async stopCamera(): Promise<void> {
+    const c = this.cam;
+    this.cam = null;
+    c?.stop();
+    if (!this.video) return this.stopShare();
+    await this.mixer?.setCamera(null);
+    this.ev.onLayout?.(this.layoutState, false, true);
+    this.ev.onShare(this.shareKind, this.shareLabel, this.video);
+  }
   private audioEl: HTMLAudioElement;
   /** Speakers stay silent for the whole session (E2E runs). */
   private baseMuted = false;
@@ -235,7 +274,15 @@ export class LiveClient {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } }, audio: false });
       const track = s.getVideoTracks()[0]!;
-      await this.useVideo(track, "camera", track.label || tr("摄像头", "Camera"));
+      // The camera joins the shared screen (picture-in-picture by default) instead of replacing it (2026-12-30).
+      this.cam?.stop();
+      this.cam = track;
+      await this.ensureMixer();
+      await this.mixer!.setCamera(track);
+      if (this.video) this.setLayout(DEFAULT_LAYOUT);
+      track.addEventListener("ended", () => { if (this.cam === track) void this.stopCamera(); });
+      if (!this.video) this.ev.onShare("camera", track.label || tr("摄像头", "Camera"), track);
+      else this.ev.onLayout?.(this.layoutState, true, true);
     } catch (e) {
       this.ev.onError(tr(`无法打开摄像头：${(e as Error).message}`, `Could not open the camera: ${(e as Error).message}`));
     }
@@ -275,6 +322,9 @@ export class LiveClient {
     const old = this.video;
     this.video = null;
     this.shareKind = "none";
+    this.cam?.stop();
+    this.cam = null;
+    this.layoutState = DEFAULT_LAYOUT;
     await this.videoSender?.replaceTrack(null).catch(() => undefined);
     this.mixer?.clear();
     old?.stop();
@@ -294,9 +344,8 @@ export class LiveClient {
     return true;
   }
 
-  private async useVideo(track: MediaStreamTrack, kind: ShareKind, label: string): Promise<void> {
-    const old = this.video;
-    // The sender always carries the mixer's fixed-size track; only the drawn source changes.
+  /** The mixer exists and the sender carries its fixed-size track. */
+  private async ensureMixer(): Promise<void> {
     if (!this.mixer) {
       this.mixer = new VideoMixer();
       this.mixer.onBlackChange = (black) => {
@@ -308,8 +357,6 @@ export class LiveClient {
         }
       };
     }
-    await this.mixer.setSource(track);
-    this.mixer.setMasks(kind === "screen" ? this.masks : []);
     if (this.videoSender!.track !== this.mixer.track) {
       await this.videoSender!.replaceTrack(this.mixer.track);
       // Screens carry small text: keep resolution and drop frame rate under constrained bandwidth
@@ -324,6 +371,16 @@ export class LiveClient {
       }
       this.mixer.track.contentHint = "detail";
     }
+  }
+
+  private async useVideo(track: MediaStreamTrack, kind: ShareKind, label: string): Promise<void> {
+    const old = this.video;
+    // The sender always carries the mixer's fixed-size track; only the drawn source changes.
+    await this.ensureMixer();
+    await this.mixer!.setSource(track);
+    this.mixer!.setMasks(kind === "screen" ? this.masks : []);
+    this.mixer!.setLayout(this.layoutState);
+    this.shareLabel = label;
     this.video = track;
     this.shareKind = kind;
     old?.stop();
@@ -332,17 +389,20 @@ export class LiveClient {
       if (this.video === track) void this.stopShare();
     });
     this.ev.onShare(kind, label, track);
+    if (this.cam) { this.tellLayout(); this.ev.onLayout?.(this.layoutState, true, true); }
   }
 
-  /** Captured size of the current source (for mapping frame coordinates back to the screen). */
+  /** Captured size of the current source (for mapping frame coordinates back to the screen). None while the screen
+   *  does not fill the frame (side by side, or the camera as the main picture): a point there is not on the screen. */
   sourceSize(): { srcW?: number; srcH?: number } {
+    if (this.mixer && !this.mixer.screenFillsFrame) return {};
     const st = this.video?.getSettings();
     return st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {};
   }
 
   /** Still frame of the shared source as a JPEG data URL, for delegated Codex tasks. */
   async keyframe(): Promise<string | null> {
-    const track = this.video;
+    const track = this.video ?? this.cam;
     if (!track || track.readyState !== "live") return null;
     const v = document.createElement("video");
     v.muted = true;

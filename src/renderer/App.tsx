@@ -1,5 +1,6 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
 // voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive (shown from the setting); Esc twice stops.
+import { layoutBadge, layoutName, nextLayout } from "../shared/layout";
 import { pickScreen } from "../shared/displays";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortcutSymbols } from "../shared/shortcut";
@@ -33,6 +34,8 @@ export function App() {
     return () => clearTimeout(id);
   }, [toast]);
   const [micMuted, setMicMuted] = useState(false);
+  /** The screen and the camera together: the layout button shows (and cycles) how they share the picture. */
+  const [layoutView, setLayoutView] = useState<{ layout: string; main: string; both: boolean }>({ layout: "pip", main: "screen", both: false });
   const [share, setShare] = useState<Share>({ kind: "none", label: null, track: null });
   const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);
   const [videoFallback, setVideoFallback] = useState<string | null>(null);
@@ -59,7 +62,12 @@ export function App() {
         onShare: (kind, label, track) => {
           setShare({ kind, label, track });
           const st = track?.getSettings();
-          api.shareChanged({ kind, label, ...(st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {}) });
+          const size = client.sourceSize();
+          api.shareChanged({ kind, label, camera: client.cameraOn && client.screenOn, cameraOn: client.cameraOn, layout: client.layout.layout, main: client.layout.main, ...(size.srcW ? size : st?.width && st?.height && kind !== "camera" ? { srcW: st.width, srcH: st.height } : {}) });
+        },
+        onLayout: (l, camera, screen) => {
+          setLayoutView({ ...l, both: camera && screen });
+          api.shareChanged({ kind: client.sharing, label: client.shareName, camera: camera && screen, cameraOn: camera, layout: l.layout, main: l.main, ...client.sourceSize() });
         },
         onMicMuted: (m) => { setMicMuted(m); api.liveMic(m); },
         onError: setToast,
@@ -98,8 +106,16 @@ export function App() {
   }, [s?.codex.status, taskStatus, s?.codex.threadId]);
 
   useEffect(() => {
-    if (previewRef.current) previewRef.current.srcObject = share.track ? new MediaStream([share.track]) : null;
-  }, [share.track]);
+    // The preview shows what GPT-Live receives: with the camera on too, the layout as drawn (2026-12-30).
+    const t = layoutView.both ? client.outputTrack : share.track;
+    if (previewRef.current) previewRef.current.srcObject = t ? new MediaStream([t]) : null;
+  }, [share.track, layoutView.both]);
+  // SkyLive: the window is hidden, so the capsule shows the picture GPT-Live receives (a still twice a second).
+  useEffect(() => {
+    if (!s?.skydive.active || share.kind === "none") { api.previewFrame(null); return; }
+    const t = setInterval(() => api.previewFrame(client.previewFrame()), 500);
+    return () => { clearInterval(t); api.previewFrame(null); };
+  }, [s?.skydive.active, share.kind]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -146,6 +162,13 @@ export function App() {
         await client.close("user");
       } else if (cmd.type === "masks") {
         client.setMasks(cmd.rects);
+      } else if (cmd.type === "setLayout") {
+        if (client.cameraOn && client.screenOn) client.setLayout({ layout: cmd.layout, main: cmd.main });
+      } else if (cmd.type === "cycleLayout") {
+        if (client.cameraOn && client.screenOn) client.setLayout(nextLayout(client.layout));
+      } else if (cmd.type === "toggleCamera") {
+        if (client.cameraOn) await client.stopCamera();
+        else if (client.sessionId) await client.shareCamera();
       } else if (cmd.type === "toggleMic") {
         await client.setMic(!client.micEnabled);
       } else if (cmd.type === "interrupt") {
@@ -338,9 +361,14 @@ export function App() {
           <div className="composer">
             <div className="menu-anchor">
               <button className="icon-btn" title={tr("共享画面", "Share screen")} disabled={!inCall || !live.withVideo} onClick={() => setMenu(menu === "plus" ? null : "plus")}><Icon name="plus" /></button>
+              {layoutView.both && (
+                <button className="icon-btn layout-btn" title={tr(`画面布局：${layoutName(layoutView, true)}（点一下切换；也可以说“画中画 / 并排 / 只看屏幕 / 看摄像头 / 对调”）`, `Layout: ${layoutName(layoutView, false)} (click to switch; or say "picture in picture", "side by side", "screen only", "look at the camera", "swap")`)} onClick={() => client.setLayout(nextLayout(client.layout))}><Icon name={layoutBadge(layoutView, true).icon} /><span className="layout-label">{tr(layoutBadge(layoutView, true).label, layoutBadge(layoutView, false).label)}</span></button>
+              )}
               {menu === "plus" && (
                 <div className="menu up">
-                  <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>
+                  {client.cameraOn
+                    ? <button onClick={() => { setMenu(null); void client.stopCamera(); }}><Icon name="camera" />{tr("关掉摄像头", "Turn off the camera")}</button>
+                    : <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>}
                   <button onClick={() => { setMenu(null); void client.shareSource("window", "system", tr("所选窗口", "Selected window")); }}><Icon name="window" />{tr("共享窗口", "Share window")}</button>
                   <button onClick={() => void openPicker("screen")}><Icon name="monitor" />{tr("共享桌面", "Share desktop")}</button>
                   <button disabled={share.kind === "none"} onClick={() => { setMenu(null); void client.stopShare(); }}><Icon name="stop" />{tr("停止共享", "Stop sharing")}</button>
