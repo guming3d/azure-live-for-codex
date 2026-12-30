@@ -61,6 +61,8 @@ export function App() {
         },
         onShare: (kind, label, track) => {
           setShare({ kind, label, track });
+          // Nothing shared any more (stopped, or the call ended): the layout button goes too (it stayed, 2026-12-30).
+          if (kind === "none" || !(client.cameraOn && client.screenOn)) setLayoutView((v) => ({ ...v, both: false }));
           const st = track?.getSettings();
           const size = client.sourceSize();
           api.shareChanged({ kind, label, camera: client.cameraOn && client.screenOn, cameraOn: client.cameraOn, layout: client.layout.layout, main: client.layout.main, ...(size.srcW ? size : st?.width && st?.height && kind !== "camera" ? { srcW: st.width, srcH: st.height } : {}) });
